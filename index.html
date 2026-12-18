@@ -42,7 +42,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 <select id="refreshInterval" aria-label="Analysis refresh interval"><option value="10" selected>Update every 10 seconds</option><option value="15">Update every 15 seconds</option></select>
 <select id="targetDigit"><option value="auto">Auto target digit</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></div>
 <div class="row"><span class="small">Latest quote</span><b id="quote">—</b></div><div class="row"><span class="small">Latest last digit</span><b id="lastDigit">—</b></div><div class="row"><span class="small">Ticks collected</span><b id="tickCount">0</b></div><div class="row"><span class="small">Last update</span><b id="lastUpdate">—</b></div></section>
-<section class="card full"><div class="row"><div><div class="label">Deriv account connection</div><h2>Connect account (read-only)</h2></div><span class="pill" id="accountStatus">NOT CONNECTED</span></div><div class="small">Secure server-side Personal Access Token connection. Find your Deriv accounts, select one, then connect using a short-lived one-time WebSocket authorization. No trades are placed.</div><div class="controls"><button id="findAccounts" type="button">Find my Deriv accounts</button><select id="derivAccountSelect" aria-label="Select Deriv account"><option value="">Find accounts first</option></select><button id="connectAccount" type="button">Connect Deriv account</button></div><div class="row"><span class="small">Account</span><b id="accountId">—</b></div><div class="row"><span class="small">Connection</span><b id="accountBalance">Read-only session</b></div><div class="small" id="accountMessage">The Deriv connection is configured on the server. Tap Find my Deriv accounts.</div><button id="disconnectAccount" type="button" style="margin-top:8px">Disconnect</button></section>
+<section class="card full"><div class="row"><div><div class="label">Deriv account connection</div><h2>Connect account (read-only)</h2></div><span class="pill" id="accountStatus">NOT CONNECTED</span></div><div class="small">Connect your Deriv account securely. NEUTOTRADER uses a short-lived authorization session and does not place trades.</div><div class="controls"><select id="derivAccountSelect" aria-label="Select Deriv account"><option value="">Tap Connect Deriv account</option></select><button id="connectAccount" type="button">Connect Deriv account</button></div><div class="row"><span class="small">Account</span><b id="accountId">—</b></div><div class="row"><span class="small">Connection</span><b id="accountBalance">Read-only session</b></div><div class="small" id="accountMessage">The Deriv connection is configured on the server. Tap Find my Deriv accounts.</div><button id="disconnectAccount" type="button" style="margin-top:8px">Disconnect</button></section>
 <section class="card wide2"><div class="label">Digit distribution · selected window</div><div class="digits" id="digits"></div><div class="small" style="margin-top:8px">Observed frequency in the selected sample. This is descriptive history, not a guaranteed next-digit prediction.</div></section>
 <section class="card"><div class="label">Even / Odd observed</div><div class="row"><b>Even</b><b id="evenPct">—</b></div><div class="bar"><div class="fill" id="evenBar"></div></div><div class="row"><b>Odd</b><b id="oddPct">—</b></div><div class="bar"><div class="fill" id="oddBar"></div></div></section>
 <section class="card"><div class="label">Over / Under observed</div><div class="row"><b id="underLabel">Under 5</b><b id="underPct">—</b></div><div class="bar"><div class="fill" id="underBar"></div></div><div class="row"><b id="overLabel">Over 5</b><b id="overPct">—</b></div><div class="bar"><div class="fill" id="overBar"></div></div></section>
@@ -109,34 +109,32 @@ function disconnectAccount(){
  $("accountId").textContent="—";$("accountBalance").textContent="Read-only session";
  accountStatus("NOT CONNECTED");
 }
-$("findAccounts").addEventListener("click",async()=>{
- disconnectAccount();
- accountStatus("LOOKING UP DERIV ACCOUNTS");
- $("derivAccountSelect").innerHTML='<option value="">Loading accounts…</option>';
- try{
-  const response=await fetch("/api/deriv-accounts",{method:"GET",headers:{Accept:"application/json"},cache:"no-store"});
-  const body=await response.json();
-  if(!response.ok)throw new Error(apiError(body,"Account lookup failed ("+response.status+")"));
-  const raw=Array.isArray(body.data)?body.data:(Array.isArray(body.accounts)?body.accounts:[]);
-  accountLookup=raw.map(a=>({id:String(a.account_id||a.id||a.loginid||a.accountId||""),type:String(a.account_type||a.type||a.environment||""),currency:String(a.currency||"")})).filter(a=>/^DOT[A-Za-z0-9]+$/.test(a.id));
-  if(!accountLookup.length)throw new Error("Deriv returned no selectable Options accounts for this token.");
-  $("derivAccountSelect").innerHTML='<option value="">Select your account</option>'+accountLookup.map((a,i)=>'<option value="'+i+'">'+a.id+(a.type?' · '+a.type:'')+(a.currency?' · '+a.currency:'')+'</option>').join("");
-  accountStatus("ACCOUNTS FOUND",true);
-  $("accountMessage").textContent="Found "+accountLookup.length+" Deriv account(s). Select the account you want to connect.";
- }catch(e){
-  $("derivAccountSelect").innerHTML='<option value="">Could not load accounts</option>';
-  accountStatus("ACCOUNT LOOKUP FAILED");
-  $("accountMessage").textContent=e.message||"Could not look up Deriv accounts.";
+async function lookupAccounts(){
+ accountStatus("CONNECTING TO DERIV");
+ $("derivAccountSelect").innerHTML='<option value="">Loading your accounts…</option>';
+ const response=await fetch("/api/deriv-accounts",{method:"GET",headers:{Accept:"application/json"},cache:"no-store"});
+ const body=await response.json();
+ if(!response.ok)throw new Error(apiError(body,"Account lookup failed ("+response.status+")"));
+ const raw=Array.isArray(body.data)?body.data:(Array.isArray(body.accounts)?body.accounts:[]);
+ accountLookup=raw.map(a=>({id:String(a.account_id||a.id||a.loginid||a.accountId||""),type:String(a.account_type||a.type||a.environment||""),currency:String(a.currency||"")})).filter(a=>/^DOT[A-Za-z0-9]+$/.test(a.id));
+ if(!accountLookup.length)throw new Error("Deriv returned no selectable Options accounts for this token.");
+ $("derivAccountSelect").innerHTML='<option value="">Select your Deriv account</option>'+accountLookup.map((a,i)=>'<option value="'+i+'">'+a.id+(a.type?' · '+a.type:'')+(a.currency?' · '+a.currency:'')+'</option>').join("");
+ if(accountLookup.length>1){
+  accountStatus("SELECT YOUR ACCOUNT");
+  $("accountMessage").textContent="Your accounts are loaded. Select the account, then tap Connect Deriv account again.";
+  return null;
  }
-});
+ $("derivAccountSelect").value="0";
+ return accountLookup[0];
+}
 $("connectAccount").addEventListener("click",async()=>{
- const index=$("derivAccountSelect").value;
- if(index===""){accountStatus("SELECT AN ACCOUNT");$("accountMessage").textContent="Tap Find my Deriv accounts, then select an account.";return;}
- const account=accountLookup[Number(index)];
- if(!account){accountStatus("SELECT AN ACCOUNT");return;}
+ let index=$("derivAccountSelect").value;
+ let account=index===""?null:accountLookup[Number(index)];
  disconnectAccount();
- accountStatus("REQUESTING SECURE CONNECTION");
  try{
+  if(!account)account=await lookupAccounts();
+  if(!account)return;
+  accountStatus("REQUESTING SECURE CONNECTION");
   const response=await fetch("/api/deriv-otp",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({accountId:account.id}),cache:"no-store"});
   const body=await response.json();
   if(!response.ok)throw new Error(apiError(body,"Could not authorize account ("+response.status+")"));
@@ -149,12 +147,12 @@ $("connectAccount").addEventListener("click",async()=>{
    $("accountId").textContent=account.id;
    $("accountBalance").textContent="Connected · read only";
    accountStatus("CONNECTED · READ ONLY",true);
-   $("accountMessage").textContent="Deriv authenticated this account through its one-time WebSocket URL. NEUTOTRADER will not send trade instructions.";
+   $("accountMessage").textContent="Deriv authenticated this account. NEUTOTRADER will not send trade instructions.";
   };
   sock.onerror=()=>{
    if(sock!==accountWs)return;
    accountStatus("WEBSOCKET CONNECTION ERROR");
-   $("accountMessage").textContent="The authenticated WebSocket could not connect. Check network access and try Find my Deriv accounts again.";
+   $("accountMessage").textContent="The authenticated WebSocket could not connect. Tap Connect Deriv account to retry.";
   };
   sock.onclose=()=>{
    if(sock!==accountWs)return;
