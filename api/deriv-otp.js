@@ -1,0 +1,37 @@
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  const token = process.env.DERIV_PAT;
+  const appId = process.env.DERIV_APP_ID;
+  if (!token || !appId) {
+    return res.status(503).json({
+      error: "Deriv connection is not configured. Add DERIV_PAT and DERIV_APP_ID in Vercel Environment Variables."
+    });
+  }
+
+  const accountId = String(req.body && req.body.accountId || "").trim();
+  if (!/^DOT[A-Za-z0-9]+$/.test(accountId)) {
+    return res.status(400).json({ error: "Invalid Options account ID." });
+  }
+
+  try {
+    const upstream = await fetch(
+      "https://api.derivws.com/trading/v1/options/accounts/" + encodeURIComponent(accountId) + "/otp",
+      {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + token,
+          "Deriv-App-ID": appId,
+          "Accept": "application/json"
+        }
+      }
+    );
+    const body = await upstream.json();
+    return res.status(upstream.status).json(body);
+  } catch (error) {
+    return res.status(502).json({ error: "Could not request a secure Deriv connection." });
+  }
+}
