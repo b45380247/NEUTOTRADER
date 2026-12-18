@@ -110,11 +110,15 @@ $("connectAccount").addEventListener("click",()=>{
  try{accountWs=new WebSocket("wss://ws.derivws.com/websockets/v3?app_id="+encodeURIComponent(legacyAppId));}
  catch(e){accountStatus("CONNECTION FAILED");return;}
  const sock=accountWs;
- sock.onopen=()=>{if(sock!==accountWs)return; sock.send(JSON.stringify({authorize:accountToken}));};
+ let accountFailure="";
+ let accountAuthorized=false;
+ const accountTimeout=setTimeout(()=>{if(sock===accountWs&&!accountAuthorized&&sock.readyState!==WebSocket.CLOSED){accountFailure="No authorization reply from Deriv within 15 seconds. Check the App ID and token type.";accountStatus("NO AUTHORIZATION REPLY");}},15000);
+ sock.onopen=()=>{if(sock!==accountWs)return; accountStatus("SOCKET OPEN · AUTHORIZING"); sock.send(JSON.stringify({authorize:accountToken}));};
  sock.onmessage=(ev)=>{
-  if(sock!==accountWs)return;let m;try{m=JSON.parse(ev.data)}catch(e){return;}
-  if(m.error){accountStatus("LOGIN FAILED");$("accountMessage").textContent=m.error.message||"Deriv rejected the token. Check token permission and App ID.";return;}
+  if(sock!==accountWs)return;let m;try{m=JSON.parse(ev.data)}catch(e){accountFailure="Deriv returned an unreadable response.";accountStatus("INVALID SERVER RESPONSE");return;}
+  if(m.error){accountFailure=(m.error.code?m.error.code+": ":"")+(m.error.message||"Deriv rejected the token.");accountStatus("LOGIN REJECTED");$("accountMessage").textContent=accountFailure;return;}
   if(m.msg_type==="authorize"&&m.authorize){
+   accountAuthorized=true;clearTimeout(accountTimeout);
    const a=m.authorize;$("accountId").textContent=a.loginid||"Connected";accountStatus("CONNECTED · READ ONLY",true);
    if(a.currency)$("accountBalance").textContent="Loading "+a.currency+" balance…";
    sock.send(JSON.stringify({balance:1,subscribe:1}));
@@ -125,8 +129,8 @@ $("connectAccount").addEventListener("click",()=>{
    $("accountMessage").textContent="Read-only account connection active. No trade requests are sent.";
   }
  };
- sock.onerror=()=>{if(sock===accountWs)accountStatus("CONNECTION ERROR");};
- sock.onclose=()=>{if(sock===accountWs){accountWs=null;accountToken=null;accountStatus("DISCONNECTED");}};
+ sock.onerror=()=>{if(sock===accountWs){accountFailure="Browser could not complete the WebSocket connection. Check network access or the App ID.";accountStatus("NETWORK CONNECTION ERROR");$("accountMessage").textContent=accountFailure;}};
+ sock.onclose=(ev)=>{clearTimeout(accountTimeout);if(sock===accountWs){accountWs=null;accountToken=null;if(accountAuthorized){accountStatus("DISCONNECTED · SESSION CLOSED");}else{accountStatus("DISCONNECTED · "+(accountFailure||("WebSocket closed (code "+ev.code+"). No authorization was confirmed.")));}}};
 });
 $("disconnectAccount").addEventListener("click",disconnectAccount);
 
