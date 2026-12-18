@@ -114,7 +114,12 @@ async function loadAccounts(){
  try{
   const response=await fetch("/api/deriv-accounts",{method:"GET",headers:{"Accept":"application/json"}});
   const payload=await response.json();
-  if(!response.ok)throw new Error(payload.error||payload.message||("Deriv returned HTTP "+response.status));
+  const derivError=payload?.errors?.[0];
+  if(!response.ok)throw new Error(
+    (derivError?.code?derivError.code+": ":"")+
+    (derivError?.message||payload.error||payload.message||("Deriv returned HTTP "+response.status))+
+    " (HTTP "+response.status+"). Check that DERIV_PAT is a valid PAT, DERIV_APP_ID is the numeric app ID registered to that PAT, and the PAT has the trade scope."
+  );
   accountRows=getAccountsArray(payload);
   const select=$("accountChoice");select.innerHTML="";
   if(!accountRows.length)throw new Error("Deriv responded, but no Options accounts were found for this token. Check that the PAT has the required trade scope and belongs to the registered app.");
