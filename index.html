@@ -102,8 +102,8 @@ function accountStatus(s,good=false){$("accountStatus").textContent=s;$("account
 function disconnectAccount(){if(accountWs){try{accountWs.onclose=null;accountWs.close()}catch(e){}}accountWs=null;accountToken=null;$("derivToken").value="";$("accountId").textContent="—";$("accountBalance").textContent="—";accountStatus("NOT CONNECTED");}
 $("connectAccount").addEventListener("click",()=>{
  const token=$("derivToken").value.trim();
- const legacyAppId=$("legacyAppId").value.trim();
- if(!/^\d+$/.test(legacyAppId)){accountStatus("LEGACY APP ID REQUIRED");$("accountMessage").textContent="Enter the numeric legacy App ID registered for NEUTOTRADER. The alphanumeric Developer App ID is for the newer API and cannot be used with this legacy Read token.";return;}
+ const legacyAppId=$("legacyAppId").value.replace(/[^0-9]/g,"");
+ if(!/^\d+$/.test(legacyAppId)){accountStatus("LEGACY APP ID REQUIRED");$("accountMessage").textContent="Enter the numeric legacy App ID. Spaces or pasted separators are ignored. If this message remains, the field is being read as empty.";return;}
  if(!token){accountStatus("TOKEN REQUIRED");$("accountMessage").textContent="Paste your Deriv token with Read permission.";return;}
  disconnectAccount();accountToken=token;
  accountStatus("CONNECTING");
