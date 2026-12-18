@@ -97,42 +97,79 @@ function connect(symbol){
 }
 
 // Separate authenticated account socket; public market-data socket remains unchanged.
-let accountWs=null, accountToken=null;
+let accountWs=null, accountToken=null, accountTimeout=null;
 function accountStatus(s,good=false){$("accountStatus").textContent=s;$("accountStatus").style.color=good?"var(--green)":"var(--amber)";$("accountMessage").textContent=s;}
-function disconnectAccount(){if(accountWs){try{accountWs.onclose=null;accountWs.close()}catch(e){}}accountWs=null;accountToken=null;$("derivToken").value="";$("accountId").textContent="—";$("accountBalance").textContent="—";accountStatus("NOT CONNECTED");}
+function disconnectAccount(clearFields=true){
+ if(accountTimeout){clearTimeout(accountTimeout);accountTimeout=null;}
+ if(accountWs){const old=accountWs;accountWs=null;try{old.onclose=null;old.close();}catch(e){}}
+ accountToken=null;
+ if(clearFields){$("derivToken").value="";$("legacyAppId").value="";}
+ $("accountId").textContent="—";$("accountBalance").textContent="—";accountStatus("NOT CONNECTED");
+}
 $("connectAccount").addEventListener("click",()=>{
  const token=$("derivToken").value.trim();
- const legacyAppId=$("legacyAppId").value.replace(/[^0-9]/g,"");
- if(!/^\d+$/.test(legacyAppId)){accountStatus("LEGACY APP ID REQUIRED");$("accountMessage").textContent="Enter the numeric legacy App ID. Spaces or pasted separators are ignored. If this message remains, the field is being read as empty.";return;}
- if(!token){accountStatus("TOKEN REQUIRED");$("accountMessage").textContent="Paste your Deriv token with Read permission.";return;}
- disconnectAccount();accountToken=token;
- accountStatus("CONNECTING");
- try{accountWs=new WebSocket("wss://ws.derivws.com/websockets/v3?app_id="+encodeURIComponent(legacyAppId));}
- catch(e){accountStatus("CONNECTION FAILED");return;}
- const sock=accountWs;
- let accountFailure="";
+ const legacyAppId=$("legacyAppId").value.trim();
+ if(!/^\\d+$/.test(legacyAppId)){accountStatus("LEGACY APP ID REQUIRED");$("accountMessage").textContent="Enter the numeric Legacy App ID registered in Deriv. Do not use an alphanumeric Developer App ID.";return;}
+ if(!token){accountStatus("TOKEN REQUIRED");$("accountMessage").textContent="Paste a Deriv API token with Read permission.";return;}
+ disconnectAccount(false);accountToken=token;
+ accountStatus("CONNECTING TO DERIV");
+ let sock;
+ try{sock=new WebSocket("wss://ws.derivws.com/websockets/v3?app_id="+encodeURIComponent(legacyAppId));accountWs=sock;}
+ catch(e){accountStatus("CONNECTION FAILED");$("accountMessage").textContent="The browser could not start the WebSocket: "+(e.message||"unknown error");return;}
  let accountAuthorized=false;
- const accountTimeout=setTimeout(()=>{if(sock===accountWs&&!accountAuthorized&&sock.readyState!==WebSocket.CLOSED){accountFailure="No authorization reply from Deriv within 15 seconds. Check the App ID and token type.";accountStatus("NO AUTHORIZATION REPLY");}},15000);
- sock.onopen=()=>{if(sock!==accountWs)return; accountStatus("SOCKET OPEN · AUTHORIZING"); sock.send(JSON.stringify({authorize:accountToken}));};
+ accountTimeout=setTimeout(()=>{
+  if(sock===accountWs&&!accountAuthorized){
+   accountStatus("AUTHORIZATION TIMEOUT");
+   $("accountMessage").textContent="Deriv did not authorize within 20 seconds. Check the numeric App ID, token, and Read permission.";
+   try{sock.close();}catch(e){}
+  }
+ },20000);
+ sock.onopen=()=>{
+  if(sock!==accountWs)return;
+  accountStatus("AUTHORISING DERIV ACCOUNT");
+  sock.send(JSON.stringify({authorize:token}));
+ };
  sock.onmessage=(ev)=>{
-  if(sock!==accountWs)return;let m;try{m=JSON.parse(ev.data)}catch(e){accountFailure="Deriv returned an unreadable response.";accountStatus("INVALID SERVER RESPONSE");return;}
-  if(m.error){accountFailure=(m.error.code?m.error.code+": ":"")+(m.error.message||"Deriv rejected the token.");accountStatus("LOGIN REJECTED");$("accountMessage").textContent=accountFailure;return;}
+  if(sock!==accountWs)return;
+  let m;try{m=JSON.parse(ev.data);}catch(e){accountStatus("INVALID DERIV RESPONSE");$("accountMessage").textContent="Deriv returned a response the app could not read.";return;}
+  if(m.error){
+   if(accountTimeout){clearTimeout(accountTimeout);accountTimeout=null;}
+   const msg=(m.error.code?m.error.code+": ":"")+(m.error.message||"Deriv rejected the token.");
+   accountStatus("DERIV LOGIN REJECTED");$("accountMessage").textContent=msg;
+   return;
+  }
   if(m.msg_type==="authorize"&&m.authorize){
-   accountAuthorized=true;clearTimeout(accountTimeout);
-   const a=m.authorize;$("accountId").textContent=a.loginid||"Connected";accountStatus("CONNECTED · READ ONLY",true);
-   if(a.currency)$("accountBalance").textContent="Loading "+a.currency+" balance…";
+   accountAuthorized=true;
+   if(accountTimeout){clearTimeout(accountTimeout);accountTimeout=null;}
+   const a=m.authorize;
+   $("accountId").textContent=a.loginid||"Connected";
+   accountStatus("CONNECTED · READ ONLY",true);
+   $("accountMessage").textContent="Deriv account authenticated. Reading account balance; no trades will be placed.";
    sock.send(JSON.stringify({balance:1,subscribe:1}));
   }
   if(m.msg_type==="balance"&&m.balance){
-   const b=m.balance;$("accountBalance").textContent=(b.balance??"—")+" "+(b.currency||"");
+   const b=m.balance;
+   $("accountBalance").textContent=(b.balance??"—")+" "+(b.currency||"");
    accountStatus("CONNECTED · READ ONLY",true);
-   $("accountMessage").textContent="Read-only account connection active. No trade requests are sent.";
+   $("accountMessage").textContent="WebSocket connected and account balance received. Analysis only — no trade requests are sent.";
   }
  };
- sock.onerror=()=>{if(sock===accountWs){accountFailure="Browser could not complete the WebSocket connection. Check network access or the App ID.";accountStatus("NETWORK CONNECTION ERROR");$("accountMessage").textContent=accountFailure;}};
- sock.onclose=(ev)=>{clearTimeout(accountTimeout);if(sock===accountWs){accountWs=null;accountToken=null;if(accountAuthorized){accountStatus("DISCONNECTED · SESSION CLOSED");}else{accountStatus("DISCONNECTED · "+(accountFailure||("WebSocket closed (code "+ev.code+"). No authorization was confirmed.")));}}};
+ sock.onerror=()=>{
+  if(sock!==accountWs)return;
+  accountStatus("WEBSOCKET NETWORK ERROR");
+  $("accountMessage").textContent="The browser could not complete the Deriv WebSocket connection. Check network access and that the Legacy App ID is correct.";
+ };
+ sock.onclose=(ev)=>{
+  if(accountTimeout){clearTimeout(accountTimeout);accountTimeout=null;}
+  if(sock!==accountWs)return;
+  accountWs=null;accountToken=null;
+  if(accountAuthorized){accountStatus("SESSION DISCONNECTED");$("accountMessage").textContent="The authenticated Deriv session has closed.";}
+  else if($("accountStatus").textContent!=="DERIV LOGIN REJECTED"&&$("accountStatus").textContent!=="WEBSOCKET NETWORK ERROR"&&$("accountStatus").textContent!=="AUTHORIZATION TIMEOUT"){
+   accountStatus("CONNECTION CLOSED");$("accountMessage").textContent="Deriv closed the WebSocket before authorization (code "+ev.code+"). Verify the App ID and token.";
+  }
+ };
 });
-$("disconnectAccount").addEventListener("click",disconnectAccount);
+$("disconnectAccount").addEventListener("click",()=>disconnectAccount(true));
 
 function pct(a,n){return n?((a/n)*100):null}
 function fmt(v){return v===null||!Number.isFinite(v)?"—":v.toFixed(1)+"%"}
