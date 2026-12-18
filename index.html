@@ -84,7 +84,10 @@ function connect(symbol){
    if(t&&t.quote!==undefined){if(t.symbol&&t.symbol!==symbol)return;const q=Number(t.quote);if(!Number.isFinite(q))return;
      const precision=t.pip_size??pipSizes[symbol]??pipSizes[t.symbol]??2;const d=digitOf(q,precision);if(d===null)return;
      ticks.push({q,d,time:Date.now()});total++;if(ticks.length>500)ticks.shift();
-     $("marketState").textContent="LIVE DATA RECEIVED";$("tapeStatus").textContent="LIVE TICKS · BUFFERING";status("CONNECTED · LIVE TICKS",true);if(total===1)render(q,d);return;
+     // Keep the latest quote and last digit tied to each actual tick immediately.
+     $("marketState").textContent="LIVE DATA RECEIVED";$("tapeStatus").textContent="LIVE TICKS · BUFFERING";status("CONNECTED · LIVE TICKS",true);
+     $("quote").textContent=q;$("lastDigit").textContent=d;$("tickCount").textContent=total;$("lastUpdate").textContent=new Date().toLocaleTimeString();
+     if(total===1)render(q,d);return;
    }
    if(m.msg_type==="subscription"||m.subscription){$("tapeStatus").textContent="SUBSCRIPTION ACTIVE";}
  };
