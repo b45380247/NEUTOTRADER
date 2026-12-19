@@ -36,7 +36,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 <header><div class="brand">NEUTOTRADER</div><div class="sub">LIVE MARKET ANALYSIS · NO TRADE EXECUTION</div><div class="status" id="conn"><span class="dot"></span><span id="connText">CONNECTING</span></div></header>
 <main>
 <div class="grid">
-<section class="card full"><h2>Deriv account connection</h2><div class="row"><span class="small">Account status</span><b id="accountStatus">NOT CONNECTED</b></div><div class="controls"><button id="loadAccounts" type="button">Find my Deriv accounts</button><select id="accountSelect" aria-label="Choose Deriv account"><option value="">Load accounts first</option></select><button id="connectAccount" type="button" disabled>Connect account</button></div><div class="small" id="accountMessage">Uses the server-side Deriv token and App ID. This connection is for account verification and analysis only. Trade placement is not implemented.</div></section>
+<section class="card full"><h2>Deriv account connection</h2><div class="row"><span class="small">Account status</span><b id="accountStatus">NOT CONNECTED</b></div><div class="controls"><select id="accountSelect" aria-label="Choose Deriv account" hidden><option value="">Select Deriv account</option></select><button id="connectAccount" type="button">Connect My Deriv Account</button></div><div class="small" id="accountMessage">Tap Connect My Deriv Account. NEUTOTRADER will securely check the account using your saved Vercel credentials. Analysis only; no trades are placed.</div></section>
 <section class="card full"><div class="row"><div><div class="label">Selected market</div><div class="metric" id="marketName">Volatility 10 Index</div></div><span class="pill" id="marketState">WAITING FOR TICKS</span></div>
 <div class="controls"><select id="market"><option value="R_10">Volatility 10</option><option value="1HZ10V">Volatility 10 (1s)</option><option value="R_25">Volatility 25</option><option value="1HZ25V">Volatility 25 (1s)</option><option value="R_50">Volatility 50</option><option value="1HZ50V">Volatility 50 (1s)</option><option value="R_75">Volatility 75</option><option value="1HZ75V">Volatility 75 (1s)</option><option value="R_100">Volatility 100</option><option value="1HZ100V">Volatility 100 (1s)</option></select>
 <select id="window"><option>10</option><option>25</option><option selected>50</option><option>75</option><option>100</option></select>
@@ -97,40 +97,44 @@ function connect(symbol){
  socket.onerror=()=>{if(myId!==connectionId)return;status("CONNECTION ERROR · CHECK NETWORK");$("marketState").textContent="WebSocket error — retrying";};
  socket.onclose=()=>{if(myId!==connectionId)return;status("DISCONNECTED");$("tapeStatus").textContent="FEED DISCONNECTED";scheduleReconnect();};
 }
-let accountSocket=null,accountList=[];
+let accountSocket=null,accountList=[],accountListLoaded=false;
 function apiMessage(body,status){const e=body?.errors?.[0];return e?.message||body?.error||body?.message||("Deriv request failed ("+status+")");}
 async function loadAccounts(){
- $("accountStatus").textContent="CHECKING…";$("accountMessage").textContent="Retrieving accounts securely from Deriv…";
- $("loadAccounts").disabled=true;
- try{
   const r=await fetch("/api/deriv-accounts",{headers:{Accept:"application/json"}});
   const b=await r.json();if(!r.ok)throw new Error(apiMessage(b,r.status));
   const raw=b?.data?.accounts??b?.data??b?.accounts??[];
   accountList=Array.isArray(raw)?raw:(Array.isArray(raw?.accounts)?raw.accounts:[]);
-  if(!accountList.length)throw new Error("No Options accounts were returned. Check that this token has the Deriv trade scope and that the App ID is correct.");
-  $("accountSelect").innerHTML=accountList.map((a,i)=>{const id=a.account_id||a.accountId||a.id;const label=[a.account_type||a.type||"Options",a.currency||"",id||""].filter(Boolean).join(" · ");return '<option value="'+String(id||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'">'+label.replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</option>';}).join("");
-  if(!$("accountSelect").value)throw new Error("Deriv returned accounts without an account ID.");
-  $("connectAccount").disabled=false;$("accountStatus").textContent="ACCOUNTS FOUND";$("accountMessage").textContent=accountList.length+" account(s) found. Select the account you want to connect.";
- }catch(e){$("accountStatus").textContent="NOT CONNECTED";$("accountMessage").textContent=e.message;}
- finally{$("loadAccounts").disabled=false;}
+  if(!accountList.length)throw new Error("No Deriv Options account was returned. Check the saved API token and App ID in Vercel.");
+  const sel=$("accountSelect");
+  sel.innerHTML=accountList.map(a=>{const id=a.account_id||a.accountId||a.id;const label=[a.account_type||a.type||"Options",a.currency||"",id||""].filter(Boolean).join(" · ");return '<option value="'+String(id||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'">'+label.replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</option>';}).join("");
+  if(accountList.some(a=>!(a.account_id||a.accountId||a.id)))throw new Error("Deriv returned an account without an account ID.");
+  accountListLoaded=true;
+  if(accountList.length>1){sel.hidden=false;$("accountMessage").textContent="More than one account was found. Choose the account in the list, then tap Connect My Deriv Account again.";}
+  return accountList;
 }
 async function connectAccount(){
- const id=$("accountSelect").value;if(!id){$("accountMessage").textContent="Load and select an account first.";return;}
- $("connectAccount").disabled=true;$("accountStatus").textContent="AUTHENTICATING…";$("accountMessage").textContent="Requesting a secure one-time WebSocket connection…";
- try{
-  const r=await fetch("/api/deriv-otp",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({accountId:id})});
-  const b=await r.json();if(!r.ok)throw new Error(apiMessage(b,r.status));
-  const url=b?.data?.url??b?.url;if(!url||!/^wss:\/\/api\.derivws\.com\/trading\/v1\/options\/ws\/(demo|real)\?otp=/.test(url))throw new Error("Deriv did not return a valid secure WebSocket URL.");
-  if(accountSocket){try{accountSocket.close()}catch(_){}}
-  accountSocket=new WebSocket(url);
-  const socket=accountSocket;
-  socket.onopen=()=>{if(accountSocket!==socket)return;$("accountStatus").textContent="ACCOUNT CONNECTED";$("accountStatus").style.color="var(--green)";$("accountMessage").textContent="Secure Deriv account WebSocket connected. Analysis only — no trade commands are sent.";socket.send(JSON.stringify({ping:1,req_id:9001}));$("connectAccount").disabled=false;};
-  socket.onmessage=(ev)=>{let m;try{m=JSON.parse(ev.data)}catch(_){return;}if(m.error){$("accountStatus").textContent="CONNECTION ISSUE";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent=m.error.message||"Deriv account connection returned an error.";}}
-  socket.onerror=()=>{$("accountStatus").textContent="CONNECTION FAILED";$("accountStatus").style.color="var(--red)";$("accountMessage").textContent="The secure WebSocket could not connect. Check the Deriv token, App ID, account permissions and network.";$("connectAccount").disabled=false;};
-  socket.onclose=()=>{if(accountSocket===socket&&$("accountStatus").textContent==="ACCOUNT CONNECTED"){$("accountStatus").textContent="DISCONNECTED";$("accountStatus").style.color="var(--amber)";}};
- }catch(e){$("accountStatus").textContent="NOT CONNECTED";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent=e.message;$("connectAccount").disabled=false;}
+  const btn=$("connectAccount"),sel=$("accountSelect");
+  btn.disabled=true;$("accountStatus").textContent="CONNECTING…";$("accountStatus").style.color="var(--amber)";
+  $("accountMessage").textContent="Securely checking your Deriv account…";
+  try{
+    if(!accountListLoaded)await loadAccounts();
+    let id=sel.value;
+    if(accountList.length>1&&!id)throw new Error("Choose your Deriv account from the list.");
+    if(accountList.length===1)id=accountList[0].account_id||accountList[0].accountId||accountList[0].id;
+    if(!id)throw new Error("Deriv did not return a usable account ID.");
+    const r=await fetch("/api/deriv-otp",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({accountId:id})});
+    const b=await r.json();if(!r.ok)throw new Error(apiMessage(b,r.status));
+    const url=b?.data?.url??b?.url;
+    if(!url||!/^wss:\/\/api\.derivws\.com\/trading\/v1\/options\/ws\/(demo|real)\?otp=/.test(url))throw new Error("Deriv did not return a valid secure WebSocket URL.");
+    if(accountSocket){try{accountSocket.close()}catch(_){}}
+    accountSocket=new WebSocket(url);const socket=accountSocket;
+    socket.onopen=()=>{if(accountSocket!==socket)return;$("accountStatus").textContent="ACCOUNT CONNECTED";$("accountStatus").style.color="var(--green)";$("accountMessage").textContent="Your Deriv account is securely connected. NEUTOTRADER is analysis-only and will not place trades.";socket.send(JSON.stringify({ping:1,req_id:9001}));};
+    socket.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(_){return;}if(m.error){$("accountStatus").textContent="CONNECTION ISSUE";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent=m.error.message||"Deriv account connection returned an error.";btn.disabled=false;}};
+    socket.onerror=()=>{$("accountStatus").textContent="CONNECTION FAILED";$("accountStatus").style.color="var(--red)";$("accountMessage").textContent="The secure connection failed. Check the Deriv token, App ID and network.";btn.disabled=false;};
+    socket.onclose=()=>{if(accountSocket===socket&&$("accountStatus").textContent==="ACCOUNT CONNECTED"){$("accountStatus").textContent="DISCONNECTED";$("accountStatus").style.color="var(--amber)";btn.disabled=false;}};
+  }catch(e){$("accountStatus").textContent="NOT CONNECTED";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent=e.message;btn.disabled=false;}
 }
-$("loadAccounts").addEventListener("click",loadAccounts);$("connectAccount").addEventListener("click",connectAccount);
+$("connectAccount").addEventListener("click",connectAccount);
 function pct(a,n){return n?((a/n)*100):null}
 function fmt(v){return v===null||!Number.isFinite(v)?"—":v.toFixed(1)+"%"}
 function render(q,d){
