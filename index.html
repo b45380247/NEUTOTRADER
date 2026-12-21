@@ -145,7 +145,7 @@ function connect(symbol){
    const t=(m.msg_type==="tick"?m.tick:null)||m.tick||m.data?.tick;
    if(t&&t.quote!==undefined){if(t.symbol&&t.symbol!==symbol)return;const q=Number(t.quote);if(!Number.isFinite(q))return;
      const precision=t.pip_size??pipSizes[symbol]??pipSizes[t.symbol]??2;const d=digitOf(q,precision);if(d===null)return;
-     ticks.push({q,d,time:Date.now()});total++;if(ticks.length>500)ticks.shift();
+     ticks.push({q,d,time:Date.now()});total++;if(ticks.length>5000)ticks.shift();
      // Keep the latest quote and last digit tied to each actual tick immediately.
      $("marketState").textContent="LIVE DATA RECEIVED";$("tapeStatus").textContent="LIVE TICKS · BUFFERING";status("CONNECTED · LIVE TICKS",true);
      // Keep collecting every tick, but refresh the visible analysis only on the selected 5- or 10-second cadence.
@@ -193,6 +193,7 @@ function render(q,d){
  const reason=ds.length<Number($("window").value)?"Insufficient ticks for the selected sample window.":"No verified positive expected value: live payout and independent validation are missing.";$("noTradeReason").textContent=reason;$("noTrade").textContent="NO TRADE";
  $("tape").innerHTML=ticks.slice(-18).reverse().map(x=>`<span class="tick">${x.q} · <b>${x.d}</b></span>`).join("");
  updateSelectedMarket();
+ updateEstimator();
 }
 
 let selectedMarketType="even";
@@ -200,7 +201,7 @@ let selectedMarketType="even";
 function requestLiveProposal(){
  if(!ws||ws.readyState!==WebSocket.OPEN)return;
  const type=selectedMarketType||"even",target=$("targetDigit").value==="auto"?getAutoTarget():Number($("targetDigit").value);
- const map={even:{contract_type:"DIGITEVEN"},odd:{contract_type:"DIGITODD"},over:{contract_type:"DIGITOVER",barrier:"4"},under:{contract_type:"DIGITUNDER",barrier:"5"},matches:{contract_type:"DIGITMATCH",barrier:String(target)},differs:{contract_type:"DIGITDIFF",barrier:String(target)},rise:{contract_type:"UPORDOWN"},fall:{contract_type:"UPORDOWN"}};
+ const map={even:{contract_type:"DIGITEVEN"},odd:{contract_type:"DIGITODD"},over:{contract_type:"DIGITOVER",barrier:"4"},under:{contract_type:"DIGITUNDER",barrier:"5"},matches:{contract_type:"DIGITMATCH",barrier:String(target)},differs:{contract_type:"DIGITDIFF",barrier:String(target)},rise:{contract_type:"CALL"},fall:{contract_type:"PUT"}};
  const spec=map[type];if(!spec)return;
  const req={proposal:1,amount:1,basis:"stake",contract_type:spec.contract_type,currency:quoteCurrency,underlying_symbol:activeSymbol,duration:1,duration_unit:"t",req_id:++proposalReq};
  if(spec.barrier!==undefined)req.barrier=spec.barrier;
@@ -225,6 +226,41 @@ function updateSelectedMarket(){
  $("selectedMarketDetail").textContent=!total?"Waiting for enough live tick data.":detail+" · "+count+" of "+total+" observations in the selected sample. This is historical frequency, not a next-tick prediction.";
 }
 document.querySelectorAll(".market-pick").forEach(btn=>btn.addEventListener("click",()=>{selectedMarketType=btn.dataset.marketType;updateSelectedMarket();requestLiveProposal();}));
+
+function updateEstimator(){
+ const data=ticks.slice();if(data.length<20){$("edgeValue").textContent="COLLECTING TEST DATA";$("sampleSize").textContent="0";$("strongest").textContent="Need more live ticks";$("edgeNote").textContent="The estimator needs a separate holdout sample before it can assess a possible statistical edge.";return;}
+ const split=Math.floor((data.length-1)*0.6),train=data.slice(0,split+1),target=selectedMarketType||"even";
+ const digitCounts=Array(10).fill(0);train.forEach(t=>digitCounts[t.d]++);
+ const chosen=$("targetDigit").value==="auto"?digitCounts.indexOf(Math.max(...digitCounts)):Number($("targetDigit").value);
+ const outcome=(t,prev)=>{
+  if(target==="even")return t.d%2===0;
+  if(target==="odd")return t.d%2===1;
+  if(target==="over")return t.d>4;
+  if(target==="under")return t.d<5;
+  if(target==="matches")return t.d===chosen;
+  if(target==="differs")return t.d!==chosen;
+  if(target==="rise")return t.q>prev.q;
+  if(target==="fall")return t.q<prev.q;
+  return null;
+ };
+ const counts=Array.from({length:10},()=>[0,0]);
+ for(let i=1;i<=split;i++){const y=outcome(data[i],data[i-1]);if(y!==null)counts[data[i-1].d][y?1:0]++;}
+ const rules=counts.map(a=>a[1]===a[0]?null:a[1]>a[0]);
+ let tp=0,tn=0,fp=0,fn=0,used=0;
+ for(let i=split+1;i<data.length;i++){
+  const y=outcome(data[i],data[i-1]),pred=rules[data[i-1].d];if(y===null||pred===null)continue;
+  used++;if(pred&&y)tp++;else if(!pred&&!y)tn++;else if(pred&&!y)fp++;else fn++;
+ }
+ const pos=tp+fn,neg=tn+fp;
+ if(used<100||pos<30||neg<30){$("edgeValue").textContent="NOT VERIFIED";$("sampleSize").textContent=String(used);$("strongest").textContent="Holdout needs ≥100 results and both outcomes ≥30";$("edgeNote").textContent="Selected market: "+target.toUpperCase()+". Collect more ticks; no advantage is claimed from a small or imbalanced test.";return;}
+ const sensitivity=tp/pos,specificity=tn/neg,balanced=(sensitivity+specificity)/2;
+ const se=Math.sqrt((sensitivity*(1-sensitivity)/pos+specificity*(1-specificity)/neg)/4);
+ const lower=balanced-1.96*se;
+ $("sampleSize").textContent=String(used);
+ $("strongest").textContent="Holdout balanced accuracy: "+(balanced*100).toFixed(1)+"%";
+ if(lower>0.5){$("edgeValue").textContent="POTENTIAL EDGE · REPEAT TEST";$("edgeNote").textContent="Selected market "+target.toUpperCase()+": "+(balanced*100).toFixed(1)+"% balanced accuracy; approximate 95% lower bound "+(lower*100).toFixed(1)+"%. This is one historical holdout, not a guarantee; repeat on fresh data before trusting it.";}
+ else{$("edgeValue").textContent="NO VERIFIED EDGE";$("edgeNote").textContent="Selected market "+target.toUpperCase()+": "+(balanced*100).toFixed(1)+"% balanced accuracy; approximate 95% lower bound "+(lower*100).toFixed(1)+"%. The test does not establish an advantage over a 50% balanced baseline.";}
+}
 function setRefreshTimer(){if(refreshTimer)clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(ticks.length){render();$("tapeStatus").textContent="LIVE TICKS · UPDATED EVERY "+$("refreshInterval").value+"s";}},Number($("refreshInterval").value)*1000);}
 $("market").addEventListener("change",e=>connect(e.target.value));$("window").addEventListener("change",()=>render());$("targetDigit").addEventListener("change",()=>{render();requestLiveProposal();});$("quoteCurrency").addEventListener("change",e=>{quoteCurrency=e.target.value;requestLiveProposal();});$("refreshInterval").addEventListener("change",setRefreshTimer);
 window.addEventListener("online",()=>{if(!ws||ws.readyState!==WebSocket.OPEN)connect($("market").value)});window.addEventListener("offline",()=>status("OFFLINE"));
