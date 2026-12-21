@@ -4,15 +4,16 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const token = process.env.DERIV_PAT;
+  const token = String(req.body?.token || "").trim();
   const appId = process.env.DERIV_APP_ID || process.env.VITE_DERIV_APP_ID;
-  if (!token || !appId) {
-    return res.status(503).json({
-      error: "Deriv connection is not configured. Add DERIV_PAT and DERIV_APP_ID in Vercel Environment Variables."
-    });
+  if (!token || token.length > 4096) {
+    return res.status(400).json({ error: "Paste a valid Deriv API token in NEUTOTRADER first." });
+  }
+  if (!appId) {
+    return res.status(503).json({ error: "Deriv App ID is not configured on the server. DERIV_APP_ID is still required in Vercel." });
   }
 
-  const accountId = String(req.body && req.body.accountId || "").trim();
+  const accountId = String(req.body?.accountId || "").trim();
   if (!/^DOT[A-Za-z0-9]+$/.test(accountId)) {
     return res.status(400).json({ error: "Invalid Options account ID." });
   }
