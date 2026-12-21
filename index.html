@@ -163,7 +163,7 @@ async function loadAccounts(token,appId){
  const r=await fetch("/api/deriv-accounts",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({token,appId})});
  const b=await r.json();if(!r.ok)throw new Error(apiMessage(b,r.status));
  const raw=b?.data?.accounts??b?.data??b?.accounts??[];
- accountList=Array.isArray(raw)?raw:(Array.isArray(raw?.accounts)?raw.accounts:[]);
+ accountList=Array.isArray(raw)?raw:(Array.isArray(raw?.accounts)?raw.accounts:(raw&&(raw.account_id||raw.accountId||raw.id)?[raw]:[]));
  accountList=accountList.filter(a=>a&&(a.account_id||a.accountId||a.id));
  if(!accountList.length)throw new Error("Deriv returned no usable Options account for this token.");
  const sel=$("accountSelect");
