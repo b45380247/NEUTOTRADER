@@ -9,8 +9,8 @@ export default async function handler(req, res) {
   if (!token || token.length > 4096) {
     return res.status(400).json({ error: "Paste a valid Deriv API token in NEUTOTRADER first." });
   }
-  if (!appId) {
-    return res.status(503).json({ error: "Deriv App ID is not configured on the server. DERIV_APP_ID is still required in Vercel." });
+  if (!/^\d+$/.test(appId)) {
+    return res.status(400).json({ error: "Enter your numeric Deriv App ID in the NEUTOTRADER authorization form." });
   }
 
   try {
