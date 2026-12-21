@@ -41,7 +41,6 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 <header><div class="brand">NEUTOTRADER</div><div class="sub">LIVE MARKET ANALYSIS · NO TRADE EXECUTION</div><div class="status" id="conn"><span class="dot"></span><span id="connText">CONNECTING</span></div></header>
 <main>
 <div class="grid">
-<section class="card full"><h2>Deriv account connection</h2><div class="row"><span class="small">Account status</span><b id="accountStatus">NOT CONNECTED</b></div><input id="derivToken" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your Deriv API token (PAT)" aria-label="Deriv API token" style="width:100%;margin:8px 0;background:#0a1524;color:var(--txt);border:1px solid #36506c;border-radius:9px;padding:13px;font-size:14px"><div class="controls"><select id="accountSelect" aria-label="Choose Deriv account" hidden><option value="">Select Deriv account</option></select><button id="connectAccount" type="button">Connect My Deriv Account</button><button id="disconnectAccount" type="button">Disconnect</button></div><div class="small" id="accountMessage">Paste your existing Deriv API token and tap Connect. This connection uses the token’s Trade permission because Deriv requires that scope for account listing and OTP. NEUTOTRADER itself does not submit trades. Keep this token private.</div></section>
 <section class="card full">
 <div class="row"><div><div class="label">Selected market</div><div class="metric" id="marketName">Volatility 10 Index</div></div><span class="pill" id="marketState">WAITING FOR TICKS</span></div>
 <div class="controls"><select id="market"><option value="R_10">Volatility 10</option><option value="1HZ10V">Volatility 10 (1s)</option><option value="R_25">Volatility 25</option><option value="1HZ25V">Volatility 25 (1s)</option><option value="R_50">Volatility 50</option><option value="1HZ50V">Volatility 50 (1s)</option><option value="R_75">Volatility 75</option><option value="1HZ75V">Volatility 75 (1s)</option><option value="R_100">Volatility 100</option><option value="1HZ100V">Volatility 100 (1s)</option></select>
@@ -103,7 +102,11 @@ function connect(symbol){
  };
  socket.onmessage=(ev)=>{if(myId!==connectionId)return;let m;try{m=JSON.parse(ev.data)}catch(e){return;}
    if(m.error){const msg=m.error.message||m.error.code||"Deriv API error";status("API ERROR");$("marketState").textContent=msg;$("tapeStatus").textContent="FEED ERROR";return;}
-   if(m.msg_type==="active_symbols"||m.active_symbols){const list=m.active_symbols||m.data?.active_symbols||[];for(const item of list){if(item?.symbol&&item?.pip!==undefined)pipSizes[item.symbol]=Number(item.pip);}return;}
+   if(m.msg_type==="active_symbols"||m.active_symbols){const list=m.active_symbols||m.data?.active_symbols||[];
+     const sel=$("market"),current=sel.value;
+     const markets=list.filter(item=>item?.symbol&&/volatility/i.test(item.display_name||item.market_display_name||""));
+     if(markets.length){const sorted=markets.sort((a,b)=>(a.display_name||a.symbol).localeCompare(b.display_name||b.symbol,undefined,{numeric:true}));sel.innerHTML=sorted.map(item=>{const label=item.display_name||item.market_display_name||item.symbol;names[item.symbol]=label;if(item.pip!==undefined)pipSizes[item.symbol]=Number(item.pip);return '<option value="'+item.symbol.replace(/"/g,"&quot;")+'">'+label+'</option>';}).join("");if(sorted.some(x=>x.symbol===current))sel.value=current;else if(!names[sel.value])sel.value=sorted[0].symbol;}
+     for(const item of list){if(item?.symbol&&item?.pip!==undefined)pipSizes[item.symbol]=Number(item.pip);}return;}
    // Deriv tick stream responses use msg_type:'tick' and tick:{quote,symbol,pip_size,...}.
    const t=(m.msg_type==="tick"?m.tick:null)||m.tick||m.data?.tick;
    if(t&&t.quote!==undefined){if(t.symbol&&t.symbol!==symbol)return;const q=Number(t.quote);if(!Number.isFinite(q))return;
@@ -119,55 +122,12 @@ function connect(symbol){
  socket.onerror=()=>{if(myId!==connectionId)return;status("CONNECTION ERROR · CHECK NETWORK");$("marketState").textContent="WebSocket error — retrying";};
  socket.onclose=()=>{if(myId!==connectionId)return;status("DISCONNECTED");$("tapeStatus").textContent="FEED DISCONNECTED";scheduleReconnect();};
 }
-let accountSocket=null,accountList=[],accountListLoaded=false,accountToken="";
-function apiMessage(body,status){const e=body?.errors?.[0];return e?.message||body?.error||body?.message||("Deriv request failed ("+status+")");}
-async function loadAccounts(){
-  const r=await fetch("/api/deriv-accounts",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({token:accountToken})});
-  const b=await r.json();if(!r.ok)throw new Error(apiMessage(b,r.status));
-  const raw=b?.data?.accounts??b?.data??b?.accounts??[];
-  accountList=Array.isArray(raw)?raw:(Array.isArray(raw?.accounts)?raw.accounts:[]);
-  if(!accountList.length)throw new Error("No Deriv Options account was returned. Check the saved API token and App ID in Vercel.");
-  const sel=$("accountSelect");
-  sel.innerHTML=accountList.map(a=>{const id=a.account_id||a.accountId||a.id;const label=[a.account_type||a.type||"Options",a.currency||"",id||""].filter(Boolean).join(" · ");return '<option value="'+String(id||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'">'+label.replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</option>';}).join("");
-  if(accountList.some(a=>!(a.account_id||a.accountId||a.id)))throw new Error("Deriv returned an account without an account ID.");
-  accountListLoaded=true;
-  if(accountList.length>1){sel.hidden=false;$("accountMessage").textContent="More than one account was found. Choose the account in the list, then tap Connect My Deriv Account again.";}
-  return accountList;
-}
-async function connectAccount(){
-  const btn=$("connectAccount"),sel=$("accountSelect");
-  const typedToken=$("derivToken").value.trim();
-  if(typedToken)accountToken=typedToken;
-  if(!accountToken){$("accountMessage").textContent="Paste your Deriv API token first.";return;}
-  if(accountToken.length>4096){ $("accountMessage").textContent="The pasted token is too long. Copy the complete token again.";return; }
-  btn.disabled=true;$("accountStatus").textContent="CONNECTING…";$("accountStatus").style.color="var(--amber)";
-  $("accountMessage").textContent="Checking your account with your existing token. Read permission is not required for this Deriv account-list and OTP flow; the endpoints require Trade scope. No trade request is sent.";
-  try{
-    if(!accountListLoaded)await loadAccounts();
-    let id=sel.value;
-    if(accountList.length>1&&!id)throw new Error("Choose your Deriv account from the list.");
-    if(accountList.length===1)id=accountList[0].account_id||accountList[0].accountId||accountList[0].id;
-    if(!id)throw new Error("Deriv did not return a usable account ID.");
-    const r=await fetch("/api/deriv-otp",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({accountId:id,token:accountToken})});
-    const b=await r.json();if(!r.ok)throw new Error(apiMessage(b,r.status));
-    const url=b?.data?.url??b?.url;
-    if(!url||!/^wss:\/\/api\.derivws\.com\/trading\/v1\/options\/ws\/(demo|real)\?otp=/.test(url))throw new Error("Deriv did not return a valid secure WebSocket URL.");
-    if(accountSocket){try{accountSocket.close()}catch(_){}}
-    accountSocket=new WebSocket(url);const socket=accountSocket;
-    socket.onopen=()=>{if(accountSocket!==socket)return;$("accountStatus").textContent="ACCOUNT CONNECTED";$("accountStatus").style.color="var(--green)";$("accountMessage").textContent="Deriv account connected. Your token was accepted. NEUTOTRADER will use this session for account connection only and will not submit trade requests. The token remains in memory only."; $("derivToken").value="";socket.send(JSON.stringify({ping:1,req_id:9001}));};
-    socket.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(_){return;}if(m.error){$("accountStatus").textContent="CONNECTION ISSUE";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent=m.error.message||"Deriv account connection returned an error.";btn.disabled=false;}};
-    socket.onerror=()=>{$("accountStatus").textContent="CONNECTION FAILED";$("accountStatus").style.color="var(--red)";$("accountMessage").textContent="The secure connection failed. Check the Deriv token, App ID and network.";btn.disabled=false;};
-    socket.onclose=()=>{if(accountSocket===socket&&$("accountStatus").textContent==="ACCOUNT CONNECTED"){$("accountStatus").textContent="DISCONNECTED";$("accountStatus").style.color="var(--amber)";btn.disabled=false;}};
-  }catch(e){$("accountStatus").textContent="NOT CONNECTED";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent=e.message;btn.disabled=false;}
-}
-$("connectAccount").addEventListener("click",connectAccount);
-$("disconnectAccount").addEventListener("click",()=>{if(accountSocket){try{accountSocket.close()}catch(_){}}accountSocket=null;accountToken="";accountList=[];accountListLoaded=false;$("derivToken").value="";$("accountSelect").hidden=true;$("accountStatus").textContent="NOT CONNECTED";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent="Disconnected. Paste your Deriv API token to connect again.";$("connectAccount").disabled=false;});
 function pct(a,n){return n?((a/n)*100):null}
 function fmt(v){return v===null||!Number.isFinite(v)?"—":v.toFixed(1)+"%"}
 function render(q,d){
  const n=Math.min(Number($("window").value),ticks.length),sample=ticks.slice(-n),ds=sample.map(x=>x.d);
  $("tickCount").textContent=total;const latest=ticks.at(-1);const shownQ=q===undefined?(latest?.q??"—"):q;const shownD=d===undefined?(latest?.d??"—"):d;$("spotValue").textContent=shownQ;$("heroLastDigit").textContent=shownD;$("lastUpdate").textContent=ticks.length?new Date(latest.time).toLocaleTimeString():"—";$("spotTime").textContent=latest?new Date(latest.time).toLocaleTimeString()+" · Live Deriv tick":"Waiting for live tick";const previous=ticks.length>1?ticks.at(-2):null;$("spotDirection").textContent=latest&&previous?(latest.q>previous.q?"▲ Rise":latest.q<previous.q?"▼ Fall":"— Flat"):"—";
- const counts=Array(10).fill(0);ds.forEach(x=>counts[x]++);const even=ds.filter(x=>x%2===0).length,odd=ds.length-even;
+ const counts=Array(10).fill(0);ds.forEach(x=>counts[x]++);const max=Math.max(0,...counts),auto=counts.indexOf(max);const even=ds.filter(x=>x%2===0).length,odd=ds.length-even;
  $("digits").innerHTML=counts.map((c,i)=>`<div class="digit"><b>${i}</b><span>${fmt(pct(c,n))}</span></div>`).join("");
  const recent=sample.slice(-24).reverse();$("heroDigitTape").innerHTML=recent.map((x,i)=>'<span class="tape-digit '+(x.d%2===0?'hot ':'')+(i===0?'latest':'')+'">'+x.d+'</span>').join("");
  const dominantCount=Math.max(0,...counts);$("insightDominant").textContent=ds.length?String(auto):"—";$("insightDominantSub").textContent=ds.length?fmt(pct(dominantCount,n))+" of selected sample":"Waiting for sample";
@@ -177,7 +137,7 @@ function render(q,d){
  $("insightSummary").textContent=!ds.length?"Market insight will appear after live ticks arrive.":"In the last "+n+" ticks, digit "+auto+" is most frequent ("+fmt(pct(dominantCount,n))+"), with "+fmt(pct(even,n))+" even and "+fmt(pct(odd,n))+" odd. Entropy is "+entropy.toFixed(2)+" bits. This describes the sample only; it does not forecast the next tick.";
  $("evenPct").textContent=fmt(pct(even,n));$("oddPct").textContent=fmt(pct(odd,n));$("evenBar").style.width=(pct(even,n)||0)+"%";$("oddBar").style.width=(pct(odd,n)||0)+"%";
  const under=ds.filter(x=>x<5).length,over=ds.length-under;$("underPct").textContent=fmt(pct(under,n));$("overPct").textContent=fmt(pct(over,n));$("underBar").style.width=(pct(under,n)||0)+"%";$("overBar").style.width=(pct(over,n)||0)+"%";
- const max=Math.max(0,...counts),auto=counts.indexOf(max),chosen=$("targetDigit").value==="auto"?auto:Number($("targetDigit").value),matches=counts[chosen],differs=n-matches;
+ const chosen=$("targetDigit").value==="auto"?auto:Number($("targetDigit").value),matches=counts[chosen],differs=n-matches;
  $("matchDigit").textContent="Target digit: "+(ds.length?chosen:"—");$("matchPct").textContent=fmt(pct(matches,n));$("differPct").textContent=fmt(pct(differs,n));
  let rises=0,falls=0;for(let i=1;i<sample.length;i++){if(sample[i].q>sample[i-1].q)rises++;else if(sample[i].q<sample[i-1].q)falls++;}
  const transitions=Math.max(0,sample.length-1);$("risePct").textContent=fmt(pct(rises,transitions));$("fallPct").textContent=fmt(pct(falls,transitions));$("direction").textContent=!transitions?"Waiting for transitions":rises>falls?"RISE transitions lead":falls>rises?"FALL transitions lead":"No directional lead";
