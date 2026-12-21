@@ -179,7 +179,9 @@ async function connectAccount(){
  btn.disabled=true;$("accountStatus").textContent="VERIFYING TOKEN…";$("accountStatus").style.color="var(--amber)";
  $("accountMessage").textContent="Checking your token with Deriv. No trade request is being sent.";
  try{
+  const accountsWereLoaded=accountListLoaded;
   if(!accountListLoaded)await loadAccounts(sessionToken);
+  if(!accountsWereLoaded&&accountList.length>1){$("accountStatus").textContent="TOKEN VERIFIED";$("accountMessage").textContent="Deriv verified your token. Choose the account from the list, then tap Authorize Selected Account.";$("accountSelect").focus();btn.disabled=false;return;}
   let id=sel.value;
   if(accountList.length>1&&!id)throw new Error("Choose your Deriv account from the list.");
   if(accountList.length===1)id=accountList[0].account_id||accountList[0].accountId||accountList[0].id;
