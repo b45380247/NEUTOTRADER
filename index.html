@@ -43,6 +43,8 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 .pick-result{border:1px solid var(--line);background:#0a1524;border-radius:11px;padding:13px;margin-top:8px}
 .pick-result strong{display:block;font-size:19px;margin:5px 0;color:var(--green)}
 @media(max-width:380px){.market-picks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.quote-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}.quote-row b{color:var(--green)}
 </style></head>
 <body>
 <header><div class="brand">NEUTOTRADER</div><div class="sub">LIVE MARKET ANALYSIS · NO TRADE EXECUTION</div><div class="status" id="conn"><span class="dot"></span><span id="connText">CONNECTING</span></div></header>
@@ -101,7 +103,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 <section class="card"><div class="label">Rise / Fall</div><div class="signal" id="direction">Waiting for ticks</div><div class="row"><span>Rise in sample transitions</span><b id="risePct">—</b></div><div class="row"><span>Fall in sample transitions</span><b id="fallPct">—</b></div></section>
 <section class="card"><div class="label">Advantage estimator</div><div class="signal" id="edgeValue">NOT VERIFIED</div><div class="row"><span>Sample size</span><b id="sampleSize">0</b></div><div class="row"><span>Observed strongest frequency</span><b id="strongest">—</b></div><div class="small" id="edgeNote">A historical frequency is not proof of an edge. Payout and out-of-sample validation are required.</div></section>
 <section class="card"><div class="label">NO TRADE assessment</div><div class="signal" id="noTrade">NO TRADE</div><div class="small" id="noTradeReason">Waiting for sufficient verified tick history.</div></section>
-<section class="card"><div class="label">Payout & outcome quote</div><div class="signal" id="payoutState">PAYOUT UNAVAILABLE</div><div class="small">No live contract proposal has been retrieved. Payout, stake, potential return and profit are deliberately not estimated or fabricated.</div></section>
+<section class="card"><div class="label">Live contract quote · analysis only</div><div class="row"><span class="small">Quote currency</span><select id="quoteCurrency" aria-label="Quote currency"><option>USD</option><option>EUR</option><option>GBP</option></select></div><div class="signal" id="payoutState">REQUESTING QUOTE</div><div class="quote-row"><span>Stake used for quote</span><b id="quoteStake">1.00 USD</b></div><div class="quote-row"><span>Potential payout</span><b id="quotePayout">—</b></div><div class="quote-row"><span>Potential profit</span><b id="quoteProfit">—</b></div><div class="small" id="quoteDetail">A live price proposal is requested for the selected market. This does not place a trade.</div></section>
 <section class="card full"><div class="row"><h2>Recent tick tape</h2><span class="pill" id="tapeStatus">LIVE FEED PENDING</span></div><div class="tape" id="tape"></div></section>
 <section class="card full"><div class="warning"><b>Verification notice:</b> Signals are descriptive sample statistics only. No contract proposal/payout is connected in this analysis-only build, and no out-of-sample strategy validation has been completed. The app does not place trades. A panel can show an observed frequency without calling it a verified edge.</div></section>
 </div></main><footer>NEUTOTRADER · ANALYSIS ONLY · No trade placement · No guaranteed accuracy</footer>
@@ -111,12 +113,12 @@ const $=id=>document.getElementById(id);
 const names={R_10:"Volatility 10 Index","1HZ10V":"Volatility 10 (1s)",R_25:"Volatility 25 Index","1HZ25V":"Volatility 25 (1s)",R_50:"Volatility 50 Index","1HZ50V":"Volatility 50 (1s)",R_75:"Volatility 75 Index","1HZ75V":"Volatility 75 (1s)",R_100:"Volatility 100 Index","1HZ100V":"Volatility 100 (1s)"};
 // Deriv documents this public endpoint for unauthenticated live market data.
 const endpoint="wss://api.derivws.com/trading/v1/options/ws/public";
-let ws=null,ticks=[],total=0,reconnectTimer=null,retry=0,activeSymbol="",pipSizes={},manualClose=false,connectionId=0,refreshTimer=null;
+let ws=null,ticks=[],total=0,reconnectTimer=null,retry=0,activeSymbol="",pipSizes={},manualClose=false,connectionId=0,refreshTimer=null,proposalReq=100,quoteCurrency="USD";
 function status(s,good=false){$("connText").textContent=s;$("conn").style.color=good?"var(--green)":"var(--amber)";}
 function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o));}
 function scheduleReconnect(){if(manualClose||!navigator.onLine||reconnectTimer)return;const delay=Math.min(15000,1500*Math.pow(2,retry++));status("RECONNECTING IN "+Math.ceil(delay/1000)+"s");reconnectTimer=setTimeout(()=>{reconnectTimer=null;connect(activeSymbol||$("market").value)},delay);}
 function digitOf(quote,pip){const places=Number.isFinite(Number(pip))?Math.max(0,Math.min(8,Number(pip))):2;const s=Number(quote).toFixed(places);const m=s.match(/(\d)$/);return m?Number(m[1]):null;}
-function resetView(symbol){activeSymbol=symbol;ticks=[];total=0;$("marketName").textContent=names[symbol]||symbol;$("marketState").textContent="WAITING FOR TICKS";$("tickCount").textContent="0";$("spotValue").textContent="—";$("heroLastDigit").textContent="—";$("lastUpdate").textContent="—";$("tapeStatus").textContent="LIVE FEED PENDING";render();}
+function resetView(symbol){activeSymbol=symbol;ticks=[];total=0;$("payoutState").textContent="WAITING FOR LIVE QUOTE";$("quotePayout").textContent="—";$("quoteProfit").textContent="—";$("quoteDetail").textContent="Select a market type to request a fresh quote.";$("marketName").textContent=names[symbol]||symbol;$("marketState").textContent="WAITING FOR TICKS";$("tickCount").textContent="0";$("spotValue").textContent="—";$("heroLastDigit").textContent="—";$("lastUpdate").textContent="—";$("tapeStatus").textContent="LIVE FEED PENDING";render();}
 function connect(symbol){
  if(!symbol)return;manualClose=false;resetView(symbol);if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
  const myId=++connectionId;
@@ -129,9 +131,11 @@ function connect(symbol){
    socket.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:2}));
    // Request symbol metadata separately; it is optional and must not block the tick stream.
    socket.send(JSON.stringify({active_symbols:"brief",req_id:1}));
+   setTimeout(()=>{if(myId===connectionId)requestLiveProposal()},250);
  };
  socket.onmessage=(ev)=>{if(myId!==connectionId)return;let m;try{m=JSON.parse(ev.data)}catch(e){return;}
-   if(m.error){const msg=m.error.message||m.error.code||"Deriv API error";status("API ERROR");$("marketState").textContent=msg;$("tapeStatus").textContent="FEED ERROR";return;}
+   if(m.error){const msg=m.error.message||m.error.code||"Deriv API error";if(m.echo_req&&m.echo_req.proposal){$("payoutState").textContent="QUOTE UNAVAILABLE";$("quoteDetail").textContent=msg+" · Check the selected market and quote currency.";return;}status("API ERROR");$("marketState").textContent=msg;$("tapeStatus").textContent="FEED ERROR";return;}
+   if(m.msg_type==="proposal"&&m.proposal){const p=m.proposal;const currency=quoteCurrency;$("payoutState").textContent="LIVE QUOTE RECEIVED";$("quotePayout").textContent=Number(p.payout).toFixed(2)+" "+currency;$("quoteProfit").textContent=(Number(p.payout)-Number(p.ask_price)).toFixed(2)+" "+currency;$("quoteStake").textContent=Number(p.ask_price).toFixed(2)+" "+currency;$("quoteDetail").textContent=(p.longcode||"Deriv price proposal received.")+" · Quote only; no trade placed.";return;}
    if(m.msg_type==="active_symbols"||m.active_symbols){const list=m.active_symbols||m.data?.active_symbols||[];
      const sel=$("market"),current=sel.value;
      const markets=list.filter(item=>item?.symbol&&/volatility/i.test(item.display_name||item.market_display_name||""));
@@ -192,6 +196,18 @@ function render(q,d){
 }
 
 let selectedMarketType="even";
+
+function requestLiveProposal(){
+ if(!ws||ws.readyState!==WebSocket.OPEN)return;
+ const type=selectedMarketType||"even",target=$("targetDigit").value==="auto"?getAutoTarget():Number($("targetDigit").value);
+ const map={even:{contract_type:"DIGITEVEN"},odd:{contract_type:"DIGITODD"},over:{contract_type:"DIGITOVER",barrier:"4"},under:{contract_type:"DIGITUNDER",barrier:"5"},matches:{contract_type:"DIGITMATCH",barrier:String(target)},differs:{contract_type:"DIGITDIFF",barrier:String(target)},rise:{contract_type:"UPORDOWN"},fall:{contract_type:"UPORDOWN"}};
+ const spec=map[type];if(!spec)return;
+ const req={proposal:1,amount:1,basis:"stake",contract_type:spec.contract_type,currency:quoteCurrency,underlying_symbol:activeSymbol,duration:1,duration_unit:"t",req_id:++proposalReq};
+ if(spec.barrier!==undefined)req.barrier=spec.barrier;
+ $("payoutState").textContent="REQUESTING LIVE QUOTE";$("quotePayout").textContent="—";$("quoteProfit").textContent="—";$("quoteStake").textContent="1.00 "+quoteCurrency;$("quoteDetail").textContent="Requesting "+spec.contract_type+" for "+(names[activeSymbol]||activeSymbol)+".";
+ send(req);
+}
+function getAutoTarget(){const n=Math.min(Number($("window").value),ticks.length),counts=Array(10).fill(0);ticks.slice(-n).forEach(x=>counts[x.d]++);return counts.indexOf(Math.max(0,...counts));}
 function updateSelectedMarket(){
  const labels={even:"EVEN",odd:"ODD",over:"OVER 5",under:"UNDER 5",matches:"MATCHES",differs:"DIFFERS",rise:"RISE",fall:"FALL"};
  document.querySelectorAll(".market-pick").forEach(btn=>btn.classList.toggle("active",btn.dataset.marketType===selectedMarketType));
@@ -208,9 +224,9 @@ function updateSelectedMarket(){
  $("selectedMarketPrediction").textContent=!total?"Collecting live ticks":labels[selectedMarketType]+" · "+fmt(pct(count,total))+" observed";
  $("selectedMarketDetail").textContent=!total?"Waiting for enough live tick data.":detail+" · "+count+" of "+total+" observations in the selected sample. This is historical frequency, not a next-tick prediction.";
 }
-document.querySelectorAll(".market-pick").forEach(btn=>btn.addEventListener("click",()=>{selectedMarketType=btn.dataset.marketType;updateSelectedMarket();}));
+document.querySelectorAll(".market-pick").forEach(btn=>btn.addEventListener("click",()=>{selectedMarketType=btn.dataset.marketType;updateSelectedMarket();requestLiveProposal();}));
 function setRefreshTimer(){if(refreshTimer)clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(ticks.length){render();$("tapeStatus").textContent="LIVE TICKS · UPDATED EVERY "+$("refreshInterval").value+"s";}},Number($("refreshInterval").value)*1000);}
-$("market").addEventListener("change",e=>connect(e.target.value));$("window").addEventListener("change",()=>render());$("targetDigit").addEventListener("change",()=>render());$("refreshInterval").addEventListener("change",setRefreshTimer);
+$("market").addEventListener("change",e=>connect(e.target.value));$("window").addEventListener("change",()=>render());$("targetDigit").addEventListener("change",()=>{render();requestLiveProposal();});$("quoteCurrency").addEventListener("change",e=>{quoteCurrency=e.target.value;requestLiveProposal();});$("refreshInterval").addEventListener("change",setRefreshTimer);
 window.addEventListener("online",()=>{if(!ws||ws.readyState!==WebSocket.OPEN)connect($("market").value)});window.addEventListener("offline",()=>status("OFFLINE"));
 window.addEventListener("pagehide",()=>{manualClose=true;if(reconnectTimer)clearTimeout(reconnectTimer);if(refreshTimer)clearInterval(refreshTimer);if(ws)ws.close();});
 setRefreshTimer();connect($("market").value);
