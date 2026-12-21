@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#08111f"><title>NEUTOTRADER — Market Analysis</title>
+<style>
+:root{--bg:#08111f;--panel:#111e30;--panel2:#0d1929;--line:#24364d;--txt:#edf4ff;--muted:#9db0c8;--cyan:#55d6e8;--green:#4bd39a;--red:#ff7585;--amber:#f6c76a}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#0b1728,#07101c 55%);color:var(--txt);font:14px system-ui,Arial,sans-serif}
+header{padding:18px 15px 13px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#08111fee;backdrop-filter:blur(12px);z-index:4}
+.brand{font-weight:900;letter-spacing:2px;font-size:21px}.sub{color:var(--muted);font-size:12px;margin-top:3px}
+.status{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:20px;padding:6px 10px;color:var(--amber);font-size:12px;margin-top:10px}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+main{max-width:1050px;margin:auto;padding:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.card{background:linear-gradient(145deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:14px;padding:13px;min-width:0}
+.full{grid-column:1/-1}.label{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:1px}
+h2{font-size:15px;margin:0 0 10px}h3{font-size:14px;margin:0 0 8px}
+select,button{background:#0a1524;color:var(--txt);border:1px solid #36506c;border-radius:9px;padding:10px;font-size:14px}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
+.metric{font-size:24px;font-weight:800;margin-top:4px}.muted{color:var(--muted)}.small{font-size:11px;color:var(--muted);line-height:1.45}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:7px 0}
+.pill{border:1px solid var(--line);border-radius:20px;padding:4px 8px;font-size:10px;color:var(--amber);white-space:nowrap}
+.pill.good{color:var(--green)}.pill.bad{color:var(--red)}
+.bar{height:7px;background:#24364d;border-radius:10px;overflow:hidden;margin-top:5px}.fill{height:100%;background:var(--cyan);width:0}
+.digits{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:9px}
+.digit{background:#0a1524;border:1px solid var(--line);border-radius:7px;text-align:center;padding:7px 1px}
+.digit b{display:block;font-size:14px}.digit span{font-size:9px;color:var(--muted)}
+.signal{font-weight:800;font-size:17px;margin:7px 0}.state{font-size:10px;color:var(--amber);letter-spacing:.6px}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}
+.tape{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}.tick{background:#0a1524;border:1px solid var(--line);padding:5px 7px;border-radius:7px;font-size:11px}
+.warning{border-left:3px solid var(--amber);padding:8px 10px;background:#332a1738;border-radius:6px;color:#f6d99a;font-size:12px;line-height:1.5}
+footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
+@media(min-width:720px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.wide2{grid-column:span 2}.full{grid-column:1/-1}.controls{grid-template-columns:1fr 1fr 1fr}}
+</style></head>
+<body>
+<header><div class="brand">NEUTOTRADER</div><div class="sub">LIVE MARKET ANALYSIS · NO TRADE EXECUTION</div><div class="status" id="conn"><span class="dot"></span><span id="connText">CONNECTING</span></div></header>
+<main>
+<div class="grid">
+<section class="card full"><h2>Deriv account connection</h2><div class="row"><span class="small">Account status</span><b id="accountStatus">NOT CONNECTED</b></div><div class="controls"><select id="accountSelect" aria-label="Choose Deriv account" hidden><option value="">Select Deriv account</option></select><button id="connectAccount" type="button">Connect My Deriv Account</button></div><div class="small" id="accountMessage">Tap Connect My Deriv Account. NEUTOTRADER will securely check the account using your saved Vercel credentials. Analysis only; no trades are placed.</div></section>
+<section class="card full"><div class="row"><div><div class="label">Selected market</div><div class="metric" id="marketName">Volatility 10 Index</div></div><span class="pill" id="marketState">WAITING FOR TICKS</span></div>
+<div class="controls"><select id="market"><option value="R_10">Volatility 10</option><option value="1HZ10V">Volatility 10 (1s)</option><option value="R_25">Volatility 25</option><option value="1HZ25V">Volatility 25 (1s)</option><option value="R_50">Volatility 50</option><option value="1HZ50V">Volatility 50 (1s)</option><option value="R_75">Volatility 75</option><option value="1HZ75V">Volatility 75 (1s)</option><option value="R_100">Volatility 100</option><option value="1HZ100V">Volatility 100 (1s)</option></select>
+<select id="window"><option>10</option><option>25</option><option selected>50</option><option>75</option><option>100</option></select>
+<select id="refreshInterval" aria-label="Analysis refresh interval"><option value="10" selected>Update every 10 seconds</option><option value="15">Update every 15 seconds</option></select>
+<select id="targetDigit"><option value="auto">Auto target digit</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></div>
+<div class="row"><span class="small">Latest quote</span><b id="quote">—</b></div><div class="row"><span class="small">Latest last digit</span><b id="lastDigit">—</b></div><div class="row"><span class="small">Ticks collected</span><b id="tickCount">0</b></div><div class="row"><span class="small">Last update</span><b id="lastUpdate">—</b></div></section>
+<section class="card wide2"><div class="label">Digit distribution · selected window</div><div class="digits" id="digits"></div><div class="small" style="margin-top:8px">Observed frequency in the selected sample. This is descriptive history, not a guaranteed next-digit prediction.</div></section>
+<section class="card"><div class="label">Even / Odd observed</div><div class="row"><b>Even</b><b id="evenPct">—</b></div><div class="bar"><div class="fill" id="evenBar"></div></div><div class="row"><b>Odd</b><b id="oddPct">—</b></div><div class="bar"><div class="fill" id="oddBar"></div></div></section>
+<section class="card"><div class="label">Over / Under observed</div><div class="row"><b id="underLabel">Under 5</b><b id="underPct">—</b></div><div class="bar"><div class="fill" id="underBar"></div></div><div class="row"><b id="overLabel">Over 5</b><b id="overPct">—</b></div><div class="bar"><div class="fill" id="overBar"></div></div></section>
+<section class="card"><div class="label">Matches / Differs</div><div class="signal" id="matchDigit">Target digit: —</div><div class="row"><span>Matches observed</span><b id="matchPct">—</b></div><div class="row"><span>Differs observed</span><b id="differPct">—</b></div><div class="small">Target digit is user-selected or the most frequent digit in the sample.</div></section>
+<section class="card"><div class="label">Rise / Fall</div><div class="signal" id="direction">Waiting for ticks</div><div class="row"><span>Rise in sample transitions</span><b id="risePct">—</b></div><div class="row"><span>Fall in sample transitions</span><b id="fallPct">—</b></div></section>
+<section class="card"><div class="label">Advantage estimator</div><div class="signal" id="edgeValue">NOT VERIFIED</div><div class="row"><span>Sample size</span><b id="sampleSize">0</b></div><div class="row"><span>Observed strongest frequency</span><b id="strongest">—</b></div><div class="small" id="edgeNote">A historical frequency is not proof of an edge. Payout and out-of-sample validation are required.</div></section>
+<section class="card"><div class="label">NO TRADE assessment</div><div class="signal" id="noTrade">NO TRADE</div><div class="small" id="noTradeReason">Waiting for sufficient verified tick history.</div></section>
+<section class="card"><div class="label">Payout & outcome quote</div><div class="signal" id="payoutState">PAYOUT UNAVAILABLE</div><div class="small">No live contract proposal has been retrieved. Payout, stake, potential return and profit are deliberately not estimated or fabricated.</div></section>
+<section class="card full"><div class="row"><h2>Recent tick tape</h2><span class="pill" id="tapeStatus">LIVE FEED PENDING</span></div><div class="tape" id="tape"></div></section>
+<section class="card full"><div class="warning"><b>Verification notice:</b> Signals are descriptive sample statistics only. No contract proposal/payout is connected in this analysis-only build, and no out-of-sample strategy validation has been completed. The app does not place trades. A panel can show an observed frequency without calling it a verified edge.</div></section>
+</div></main><footer>NEUTOTRADER · ANALYSIS ONLY · No trade placement · No guaranteed accuracy</footer>
+<script>
+(()=> {
+const $=id=>document.getElementById(id);
+const names={R_10:"Volatility 10 Index","1HZ10V":"Volatility 10 (1s)",R_25:"Volatility 25 Index","1HZ25V":"Volatility 25 (1s)",R_50:"Volatility 50 Index","1HZ50V":"Volatility 50 (1s)",R_75:"Volatility 75 Index","1HZ75V":"Volatility 75 (1s)",R_100:"Volatility 100 Index","1HZ100V":"Volatility 100 (1s)"};
+// Deriv documents this public endpoint for unauthenticated live market data.
+const endpoint="wss://api.derivws.com/trading/v1/options/ws/public";
+let ws=null,ticks=[],total=0,reconnectTimer=null,retry=0,activeSymbol="",pipSizes={},manualClose=false,connectionId=0,refreshTimer=null;
+function status(s,good=false){$("connText").textContent=s;$("conn").style.color=good?"var(--green)":"var(--amber)";}
+function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o));}
+function scheduleReconnect(){if(manualClose||!navigator.onLine||reconnectTimer)return;const delay=Math.min(15000,1500*Math.pow(2,retry++));status("RECONNECTING IN "+Math.ceil(delay/1000)+"s");reconnectTimer=setTimeout(()=>{reconnectTimer=null;connect(activeSymbol||$("market").value)},delay);}
+function digitOf(quote,pip){const places=Number.isFinite(Number(pip))?Math.max(0,Math.min(8,Number(pip))):2;const s=Number(quote).toFixed(places);const m=s.match(/(\d)$/);return m?Number(m[1]):null;}
+function resetView(symbol){activeSymbol=symbol;ticks=[];total=0;$("marketName").textContent=names[symbol]||symbol;$("marketState").textContent="WAITING FOR TICKS";$("tickCount").textContent="0";$("quote").textContent="—";$("lastDigit").textContent="—";$("lastUpdate").textContent="—";$("tapeStatus").textContent="LIVE FEED PENDING";render();}
+function connect(symbol){
+ if(!symbol)return;manualClose=false;resetView(symbol);if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
+ const myId=++connectionId;
+ if(ws){try{ws.onclose=null;ws.close()}catch(e){}}
+ status("CONNECTING");
+ try{ws=new WebSocket(endpoint)}catch(e){status("CONNECTION ERROR");$("marketState").textContent="Could not create WebSocket";scheduleReconnect();return;}
+ const socket=ws;
+ socket.onopen=()=>{if(myId!==connectionId)return;retry=0;status("CONNECTED · SUBSCRIBING TO LIVE TICKS",true);$("tapeStatus").textContent="CONNECTED · SUBSCRIBING";
+   // Start the selected market subscription immediately; do not make live ticks depend on active_symbols.
+   socket.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:2}));
+   // Request symbol metadata separately; it is optional and must not block the tick stream.
+   socket.send(JSON.stringify({active_symbols:"brief",req_id:1}));
+ };
+ socket.onmessage=(ev)=>{if(myId!==connectionId)return;let m;try{m=JSON.parse(ev.data)}catch(e){return;}
+   if(m.error){const msg=m.error.message||m.error.code||"Deriv API error";status("API ERROR");$("marketState").textContent=msg;$("tapeStatus").textContent="FEED ERROR";return;}
+   if(m.msg_type==="active_symbols"||m.active_symbols){const list=m.active_symbols||m.data?.active_symbols||[];for(const item of list){if(item?.symbol&&item?.pip!==undefined)pipSizes[item.symbol]=Number(item.pip);}return;}
+   // Deriv tick stream responses use msg_type:'tick' and tick:{quote,symbol,pip_size,...}.
+   const t=(m.msg_type==="tick"?m.tick:null)||m.tick||m.data?.tick;
+   if(t&&t.quote!==undefined){if(t.symbol&&t.symbol!==symbol)return;const q=Number(t.quote);if(!Number.isFinite(q))return;
+     const precision=t.pip_size??pipSizes[symbol]??pipSizes[t.symbol]??2;const d=digitOf(q,precision);if(d===null)return;
+     ticks.push({q,d,time:Date.now()});total++;if(ticks.length>500)ticks.shift();
+     // Keep the latest quote and last digit tied to each actual tick immediately.
+     $("marketState").textContent="LIVE DATA RECEIVED";$("tapeStatus").textContent="LIVE TICKS · BUFFERING";status("CONNECTED · LIVE TICKS",true);
+     $("quote").textContent=q;$("lastDigit").textContent=d;$("tickCount").textContent=total;$("lastUpdate").textContent=new Date().toLocaleTimeString();
+     if(total===1)render(q,d);return;
+   }
+   if(m.msg_type==="subscription"||m.subscription){$("tapeStatus").textContent="SUBSCRIPTION ACTIVE";}
+ };
+ socket.onerror=()=>{if(myId!==connectionId)return;status("CONNECTION ERROR · CHECK NETWORK");$("marketState").textContent="WebSocket error — retrying";};
+ socket.onclose=()=>{if(myId!==connectionId)return;status("DISCONNECTED");$("tapeStatus").textContent="FEED DISCONNECTED";scheduleReconnect();};
+}
+let accountSocket=null,accountList=[],accountListLoaded=false;
+function apiMessage(body,status){const e=body?.errors?.[0];return e?.message||body?.error||body?.message||("Deriv request failed ("+status+")");}
+async function loadAccounts(){
+  const r=await fetch("/api/deriv-accounts",{headers:{Accept:"application/json"}});
+  const b=await r.json();if(!r.ok)throw new Error(apiMessage(b,r.status));
+  const raw=b?.data?.accounts??b?.data??b?.accounts??[];
+  accountList=Array.isArray(raw)?raw:(Array.isArray(raw?.accounts)?raw.accounts:[]);
+  if(!accountList.length)throw new Error("No Deriv Options account was returned. Check the saved API token and App ID in Vercel.");
+  const sel=$("accountSelect");
+  sel.innerHTML=accountList.map(a=>{const id=a.account_id||a.accountId||a.id;const label=[a.account_type||a.type||"Options",a.currency||"",id||""].filter(Boolean).join(" · ");return '<option value="'+String(id||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")+'">'+label.replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</option>';}).join("");
+  if(accountList.some(a=>!(a.account_id||a.accountId||a.id)))throw new Error("Deriv returned an account without an account ID.");
+  accountListLoaded=true;
+  if(accountList.length>1){sel.hidden=false;$("accountMessage").textContent="More than one account was found. Choose the account in the list, then tap Connect My Deriv Account again.";}
+  return accountList;
+}
+async function connectAccount(){
+  const btn=$("connectAccount"),sel=$("accountSelect");
+  btn.disabled=true;$("accountStatus").textContent="CONNECTING…";$("accountStatus").style.color="var(--amber)";
+  $("accountMessage").textContent="Securely checking your Deriv account…";
+  try{
+    if(!accountListLoaded)await loadAccounts();
+    let id=sel.value;
+    if(accountList.length>1&&!id)throw new Error("Choose your Deriv account from the list.");
+    if(accountList.length===1)id=accountList[0].account_id||accountList[0].accountId||accountList[0].id;
+    if(!id)throw new Error("Deriv did not return a usable account ID.");
+    const r=await fetch("/api/deriv-otp",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({accountId:id})});
+    const b=await r.json();if(!r.ok)throw new Error(apiMessage(b,r.status));
+    const url=b?.data?.url??b?.url;
+    if(!url||!/^wss:\/\/api\.derivws\.com\/trading\/v1\/options\/ws\/(demo|real)\?otp=/.test(url))throw new Error("Deriv did not return a valid secure WebSocket URL.");
+    if(accountSocket){try{accountSocket.close()}catch(_){}}
+    accountSocket=new WebSocket(url);const socket=accountSocket;
+    socket.onopen=()=>{if(accountSocket!==socket)return;$("accountStatus").textContent="ACCOUNT CONNECTED";$("accountStatus").style.color="var(--green)";$("accountMessage").textContent="Your Deriv account is securely connected. NEUTOTRADER is analysis-only and will not place trades.";socket.send(JSON.stringify({ping:1,req_id:9001}));};
+    socket.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(_){return;}if(m.error){$("accountStatus").textContent="CONNECTION ISSUE";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent=m.error.message||"Deriv account connection returned an error.";btn.disabled=false;}};
+    socket.onerror=()=>{$("accountStatus").textContent="CONNECTION FAILED";$("accountStatus").style.color="var(--red)";$("accountMessage").textContent="The secure connection failed. Check the Deriv token, App ID and network.";btn.disabled=false;};
+    socket.onclose=()=>{if(accountSocket===socket&&$("accountStatus").textContent==="ACCOUNT CONNECTED"){$("accountStatus").textContent="DISCONNECTED";$("accountStatus").style.color="var(--amber)";btn.disabled=false;}};
+  }catch(e){$("accountStatus").textContent="NOT CONNECTED";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent=e.message;btn.disabled=false;}
+}
+$("connectAccount").addEventListener("click",connectAccount);
+function pct(a,n){return n?((a/n)*100):null}
+function fmt(v){return v===null||!Number.isFinite(v)?"—":v.toFixed(1)+"%"}
+function render(q,d){
+ const n=Math.min(Number($("window").value),ticks.length),sample=ticks.slice(-n),ds=sample.map(x=>x.d);
+ $("tickCount").textContent=total;$("quote").textContent=q===undefined?(ticks.at(-1)?.q??"—"):q;$("lastDigit").textContent=d===undefined?(ticks.at(-1)?.d??"—"):d;$("lastUpdate").textContent=ticks.length?new Date(ticks.at(-1).time).toLocaleTimeString():"—";
+ const counts=Array(10).fill(0);ds.forEach(x=>counts[x]++);const even=ds.filter(x=>x%2===0).length,odd=ds.length-even;
+ $("digits").innerHTML=counts.map((c,i)=>`<div class="digit"><b>${i}</b><span>${fmt(pct(c,n))}</span></div>`).join("");
+ $("evenPct").textContent=fmt(pct(even,n));$("oddPct").textContent=fmt(pct(odd,n));$("evenBar").style.width=(pct(even,n)||0)+"%";$("oddBar").style.width=(pct(odd,n)||0)+"%";
+ const under=ds.filter(x=>x<5).length,over=ds.length-under;$("underPct").textContent=fmt(pct(under,n));$("overPct").textContent=fmt(pct(over,n));$("underBar").style.width=(pct(under,n)||0)+"%";$("overBar").style.width=(pct(over,n)||0)+"%";
+ const max=Math.max(0,...counts),auto=counts.indexOf(max),chosen=$("targetDigit").value==="auto"?auto:Number($("targetDigit").value),matches=counts[chosen],differs=n-matches;
+ $("matchDigit").textContent="Target digit: "+(ds.length?chosen:"—");$("matchPct").textContent=fmt(pct(matches,n));$("differPct").textContent=fmt(pct(differs,n));
+ let rises=0,falls=0;for(let i=1;i<sample.length;i++){if(sample[i].q>sample[i-1].q)rises++;else if(sample[i].q<sample[i-1].q)falls++;}
+ const transitions=Math.max(0,sample.length-1);$("risePct").textContent=fmt(pct(rises,transitions));$("fallPct").textContent=fmt(pct(falls,transitions));$("direction").textContent=!transitions?"Waiting for transitions":rises>falls?"RISE transitions lead":falls>rises?"FALL transitions lead":"No directional lead";
+ const strongest=Math.max(...counts);$("strongest").textContent=ds.length?`Digit ${auto}: ${fmt(pct(strongest,n))}`:"—";$("sampleSize").textContent=ds.length;
+ $("edgeValue").textContent="NOT VERIFIED";$("edgeNote").textContent="Historical frequencies only. No live payout comparison or out-of-sample validation.";
+ const reason=ds.length<Number($("window").value)?"Insufficient ticks for the selected sample window.":"No verified positive expected value: live payout and independent validation are missing.";$("noTradeReason").textContent=reason;$("noTrade").textContent="NO TRADE";
+ $("tape").innerHTML=ticks.slice(-18).reverse().map(x=>`<span class="tick">${x.q} · <b>${x.d}</b></span>`).join("");
+}
+function setRefreshTimer(){if(refreshTimer)clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(ticks.length){render();$("tapeStatus").textContent="LIVE TICKS · UPDATED EVERY "+$("refreshInterval").value+"s";}},Number($("refreshInterval").value)*1000);}
+$("market").addEventListener("change",e=>connect(e.target.value));$("window").addEventListener("change",()=>render());$("targetDigit").addEventListener("change",()=>render());$("refreshInterval").addEventListener("change",setRefreshTimer);
+window.addEventListener("online",()=>{if(!ws||ws.readyState!==WebSocket.OPEN)connect($("market").value)});window.addEventListener("offline",()=>status("OFFLINE"));
+window.addEventListener("pagehide",()=>{manualClose=true;if(reconnectTimer)clearTimeout(reconnectTimer);if(refreshTimer)clearInterval(refreshTimer);if(ws)ws.close();});
+setRefreshTimer();connect($("market").value);
+})();
+</script></body></html>
