@@ -86,7 +86,7 @@ function status(s,good=false){$("connText").textContent=s;$("conn").style.color=
 function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o));}
 function scheduleReconnect(){if(manualClose||!navigator.onLine||reconnectTimer)return;const delay=Math.min(15000,1500*Math.pow(2,retry++));status("RECONNECTING IN "+Math.ceil(delay/1000)+"s");reconnectTimer=setTimeout(()=>{reconnectTimer=null;connect(activeSymbol||$("market").value)},delay);}
 function digitOf(quote,pip){const places=Number.isFinite(Number(pip))?Math.max(0,Math.min(8,Number(pip))):2;const s=Number(quote).toFixed(places);const m=s.match(/(\d)$/);return m?Number(m[1]):null;}
-function resetView(symbol){activeSymbol=symbol;ticks=[];total=0;$("marketName").textContent=names[symbol]||symbol;$("marketState").textContent="WAITING FOR TICKS";$("tickCount").textContent="0";$("quote").textContent="—";$("lastDigit").textContent="—";$("lastUpdate").textContent="—";$("tapeStatus").textContent="LIVE FEED PENDING";render();}
+function resetView(symbol){activeSymbol=symbol;ticks=[];total=0;$("marketName").textContent=names[symbol]||symbol;$("marketState").textContent="WAITING FOR TICKS";$("tickCount").textContent="0";$("spotValue").textContent="—";$("heroLastDigit").textContent="—";$("lastUpdate").textContent="—";$("tapeStatus").textContent="LIVE FEED PENDING";render();}
 function connect(symbol){
  if(!symbol)return;manualClose=false;resetView(symbol);if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
  const myId=++connectionId;
@@ -114,7 +114,7 @@ function connect(symbol){
      ticks.push({q,d,time:Date.now()});total++;if(ticks.length>500)ticks.shift();
      // Keep the latest quote and last digit tied to each actual tick immediately.
      $("marketState").textContent="LIVE DATA RECEIVED";$("tapeStatus").textContent="LIVE TICKS · BUFFERING";status("CONNECTED · LIVE TICKS",true);
-     $("quote").textContent=q;$("lastDigit").textContent=d;$("tickCount").textContent=total;$("lastUpdate").textContent=new Date().toLocaleTimeString();
+     $("spotValue").textContent=q;$("heroLastDigit").textContent=d;$("tickCount").textContent=total;$("lastUpdate").textContent=new Date().toLocaleTimeString();
      if(total===1)render(q,d);return;
    }
    if(m.msg_type==="subscription"||m.subscription){$("tapeStatus").textContent="SUBSCRIPTION ACTIVE";}
