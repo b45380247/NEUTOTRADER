@@ -175,7 +175,8 @@ async function loadAccounts(token){
 async function connectAccount(){
  const btn=$("connectAccount"),sel=$("accountSelect"),entered=$("apiToken").value.trim(),appId=$("derivAppId").value.trim();
  if(entered)sessionToken=entered;
- if(!/^\\d+$/.test(appId)){ $("accountMessage").textContent="Enter your numeric Deriv App ID first.";return;}\n if(!sessionToken){$("accountMessage").textContent="Paste your Deriv API token first.";return;}
+ if(!/^\d+$/.test(appId)){ $("accountMessage").textContent="Enter your numeric Deriv App ID first.";return;}
+ if(!sessionToken){$("accountMessage").textContent="Paste your Deriv API token first.";return;}
  btn.disabled=true;$("accountStatus").textContent="VERIFYING TOKEN…";$("accountStatus").style.color="var(--amber)";
  $("accountMessage").textContent="Checking your token with Deriv. No trade request is being sent.";
  try{
