@@ -9,8 +9,8 @@ export default async function handler(req, res) {
   if (!token || token.length > 4096) {
     return res.status(400).json({ error: "Paste a valid Deriv API token in NEUTOTRADER first." });
   }
-  if (!/^\d+$/.test(appId)) {
-    return res.status(400).json({ error: "Enter your numeric Deriv App ID in the NEUTOTRADER authorization form." });
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(appId)) {
+    return res.status(400).json({ error: "Enter your Deriv App ID in the NEUTOTRADER authorization form." });
   }
 
   try {
