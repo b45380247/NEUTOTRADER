@@ -36,6 +36,13 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 .spot-panel{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0a1717}
 .spot-main{padding:16px}.spot-value{font:800 clamp(30px,8vw,44px) ui-monospace,monospace;letter-spacing:1px;margin-top:8px}.spot-direction{font-size:14px;margin-left:8px}.last-digit-wrap{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:15px;text-align:center}.last-digit-big{display:inline-flex;align-items:center;justify-content:center;width:88px;height:88px;border-radius:22px;background:#123126;border:1px solid #28634d;color:var(--green);font-size:52px;font-weight:850;margin-top:9px}.tape-wrap{padding:14px 15px}.digit-tape{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.tape-digit{min-width:36px;height:38px;display:grid;place-items:center;border-radius:9px;background:#111e24;border:1px solid #233b38;color:#b7c7c1;font-weight:750;font-size:14px}.tape-digit.hot{background:#123126;border-color:#28634d;color:var(--green)}.tape-digit.latest{outline:2px solid #3d9d75;outline-offset:1px}.insight-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-top:10px}.insight-cell{padding:13px;border:1px solid var(--line);min-width:0}.insight-value{font-size:23px;font-weight:800;margin-top:8px;color:var(--green)}.insight-sub{font-size:11px;color:var(--muted);margin-top:5px}.insight-card{background:linear-gradient(145deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:14px;padding:13px}.insight-note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:8px}
 @media(max-width:380px){.tape-digit{min-width:31px;height:34px}.last-digit-big{width:76px;height:76px;font-size:46px}}
+
+.market-picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0}
+.market-pick{padding:11px 4px;font-weight:750;border-radius:9px;background:#0a1524;border:1px solid #36506c;color:var(--txt);cursor:pointer}
+.market-pick.active{background:#123126;border:2px solid var(--green);color:var(--green)}
+.pick-result{border:1px solid var(--line);background:#0a1524;border-radius:11px;padding:13px;margin-top:8px}
+.pick-result strong{display:block;font-size:19px;margin:5px 0;color:var(--green)}
+@media(max-width:380px){.market-picks{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head>
 <body>
 <header><div class="brand">NEUTOTRADER</div><div class="sub">LIVE MARKET ANALYSIS · NO TRADE EXECUTION</div><div class="status" id="conn"><span class="dot"></span><span id="connText">CONNECTING</span></div></header>
@@ -63,6 +70,28 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
   <div class="insight-cell"><div class="label">Digit entropy</div><div class="insight-value" id="insightEntropy">—</div><div class="insight-sub" id="insightEntropySub">0–3.32 bits · higher means more even spread</div></div>
  </div>
  <div class="insight-note" id="insightSummary">Market insight will appear after live ticks arrive. These are observed statistics, not a prediction of the next digit.</div>
+</section>
+<section class="card full">
+ <div class="label">Choose your market type</div>
+ <h2 style="margin-top:6px">Market-specific digit insight</h2>
+ <div class="small">Tap a market below. The selected market name and its matching live sample analysis will appear here.</div>
+ <div class="market-picks" id="marketPicks">
+  <button type="button" class="market-pick active" data-market-type="even">Even</button>
+  <button type="button" class="market-pick" data-market-type="odd">Odd</button>
+  <button type="button" class="market-pick" data-market-type="over">Over 5</button>
+  <button type="button" class="market-pick" data-market-type="under">Under 5</button>
+  <button type="button" class="market-pick" data-market-type="matches">Matches</button>
+  <button type="button" class="market-pick" data-market-type="differs">Differs</button>
+  <button type="button" class="market-pick" data-market-type="rise">Rise</button>
+  <button type="button" class="market-pick" data-market-type="fall">Fall</button>
+ </div>
+ <div class="pick-result">
+  <div class="label">Selected market</div>
+  <strong id="selectedMarketType">EVEN</strong>
+  <div class="label">Digit / market insight</div>
+  <div class="signal" id="selectedMarketPrediction">Collecting live ticks</div>
+  <div class="small" id="selectedMarketDetail">Observed even-digit frequency in the selected sample. This is historical analysis, not a forecast of the next tick.</div>
+ </div>
 </section>
 <section class="card full"><div class="row"><div><div class="label">Market types · observed sample</div><h2 style="margin-top:5px">What the selected market is showing</h2></div><span class="pill">NOT A PREDICTION</span></div><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="insight-card"><div class="label">Even / Odd</div><div class="signal" id="signalEvenOdd">Collecting ticks</div><div class="small" id="signalEvenOddSub">Observed last-digit split</div></div><div class="insight-card"><div class="label">Over / Under 5</div><div class="signal" id="signalOverUnder">Collecting ticks</div><div class="small" id="signalOverUnderSub">Under = digits 0–4 · Over = 5–9</div></div><div class="insight-card"><div class="label">Matches / Differs</div><div class="signal" id="signalMatches">Collecting ticks</div><div class="small" id="signalMatchesSub">Based on selected target digit</div></div><div class="insight-card"><div class="label">Rise / Fall</div><div class="signal" id="signalRiseFall">Collecting ticks</div><div class="small" id="signalRiseFallSub">Based on quote-to-quote changes</div></div></div><div class="insight-note">These labels show which side occurred more often in the selected historical sample. They do not tell you what the next tick will do.</div></section>
 <section class="card wide2"><div class="label">Digit distribution · selected window</div><div class="digits" id="digits"></div><div class="small" style="margin-top:8px">Observed frequency in the selected sample. This is descriptive history, not a guaranteed next-digit prediction.</div></section>
@@ -159,7 +188,27 @@ function render(q,d){
  $("edgeValue").textContent="NOT VERIFIED";$("edgeNote").textContent="Historical frequencies only. No live payout comparison or out-of-sample validation.";
  const reason=ds.length<Number($("window").value)?"Insufficient ticks for the selected sample window.":"No verified positive expected value: live payout and independent validation are missing.";$("noTradeReason").textContent=reason;$("noTrade").textContent="NO TRADE";
  $("tape").innerHTML=ticks.slice(-18).reverse().map(x=>`<span class="tick">${x.q} · <b>${x.d}</b></span>`).join("");
+ updateSelectedMarket();
 }
+
+let selectedMarketType="even";
+function updateSelectedMarket(){
+ const labels={even:"EVEN",odd:"ODD",over:"OVER 5",under:"UNDER 5",matches:"MATCHES",differs:"DIFFERS",rise:"RISE",fall:"FALL"};
+ document.querySelectorAll(".market-pick").forEach(btn=>btn.classList.toggle("active",btn.dataset.marketType===selectedMarketType));
+ $("selectedMarketType").textContent=labels[selectedMarketType];
+ const n=Math.min(Number($("window").value),ticks.length),sample=ticks.slice(-n),ds=sample.map(x=>x.d);
+ const counts=Array(10).fill(0);ds.forEach(x=>counts[x]++);
+ const even=ds.filter(x=>x%2===0).length,odd=ds.length-even,under=ds.filter(x=>x<5).length,over=ds.length-under;
+ const chosen=$("targetDigit").value==="auto"?counts.indexOf(Math.max(0,...counts)):Number($("targetDigit").value);
+ const matches=counts[chosen],differs=n-matches;
+ let rises=0,falls=0;for(let i=1;i<sample.length;i++){if(sample[i].q>sample[i-1].q)rises++;else if(sample[i].q<sample[i-1].q)falls++;}
+ const trans=Math.max(0,sample.length-1);
+ const values={even:[even,n,"Even digits"],odd:[odd,n,"Odd digits"],over:[over,n,"Digits 5–9"],under:[under,n,"Digits 0–4"],matches:[matches,n,"Target digit "+chosen],differs:[differs,n,"Any digit except "+chosen],rise:[rises,trans,"Quote increases between ticks"],fall:[falls,trans,"Quote decreases between ticks"]};
+ const [count,total,detail]=values[selectedMarketType];
+ $("selectedMarketPrediction").textContent=!total?"Collecting live ticks":labels[selectedMarketType]+" · "+fmt(pct(count,total))+" observed";
+ $("selectedMarketDetail").textContent=!total?"Waiting for enough live tick data.":detail+" · "+count+" of "+total+" observations in the selected sample. This is historical frequency, not a next-tick prediction.";
+}
+document.querySelectorAll(".market-pick").forEach(btn=>btn.addEventListener("click",()=>{selectedMarketType=btn.dataset.marketType;updateSelectedMarket();}));
 function setRefreshTimer(){if(refreshTimer)clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(ticks.length){render();$("tapeStatus").textContent="LIVE TICKS · UPDATED EVERY "+$("refreshInterval").value+"s";}},Number($("refreshInterval").value)*1000);}
 $("market").addEventListener("change",e=>connect(e.target.value));$("window").addEventListener("change",()=>render());$("targetDigit").addEventListener("change",()=>render());$("refreshInterval").addEventListener("change",setRefreshTimer);
 window.addEventListener("online",()=>{if(!ws||ws.readyState!==WebSocket.OPEN)connect($("market").value)});window.addEventListener("offline",()=>status("OFFLINE"));
