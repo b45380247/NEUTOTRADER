@@ -159,7 +159,7 @@ function connect(symbol){
 }
 let accountSocket=null,accountList=[],accountListLoaded=false,sessionToken="";
 function apiMessage(body,status){const e=body?.errors?.[0];if(status===403)return "Deriv denied this token’s permission. The current Options account and OTP endpoints require Trade access; a separate Read permission is not used by this API flow. Check that Trade is enabled for this token.";return e?.message||body?.error||body?.message||("Deriv request failed ("+status+")");}
-async function loadAccounts(token){
+async function loadAccounts(token,appId){
  const r=await fetch("/api/deriv-accounts",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({token,appId})});
  const b=await r.json();if(!r.ok)throw new Error(apiMessage(b,r.status));
  const raw=b?.data?.accounts??b?.data??b?.accounts??[];
@@ -181,7 +181,7 @@ async function connectAccount(){
  $("accountMessage").textContent="Checking your token with Deriv. No trade request is being sent.";
  try{
   const accountsWereLoaded=accountListLoaded;
-  if(!accountListLoaded)await loadAccounts(sessionToken);
+  if(!accountListLoaded)await loadAccounts(sessionToken,appId);
   if(!accountsWereLoaded&&accountList.length>1){$("accountStatus").textContent="TOKEN VERIFIED";$("accountMessage").textContent="Deriv verified your token. Choose the account from the list, then tap Authorize Selected Account.";$("accountSelect").focus();btn.disabled=false;return;}
   let id=sel.value;
   if(accountList.length>1&&!id)throw new Error("Choose your Deriv account from the list.");
