@@ -173,10 +173,12 @@ async function loadAccounts(token,appId){
  return accountList;
 }
 async function connectAccount(){
- const btn=$("connectAccount"),sel=$("accountSelect"),entered=$("apiToken").value.trim(),appId=$("derivAppId").value.trim();
+ const btn=$("connectAccount"),sel=$("accountSelect"),entered=$("apiToken").value.trim();
  if(entered)sessionToken=entered;
- if(!/^\d+$/.test(appId)){ $("accountMessage").textContent="Enter your numeric Deriv App ID first.";return;}
  if(!sessionToken){$("accountMessage").textContent="Paste your Deriv API token first.";return;}
+ btn.disabled=true;$("accountStatus").textContent="CHECKING DERIV APP ID…";$("accountStatus").style.color="var(--amber)";
+ let appId="";
+ try{const configResponse=await fetch("/api/deriv-config",{headers:{Accept:"application/json"},cache:"no-store"});const config=await configResponse.json();appId=String(config.appId||"").trim();if(!configResponse.ok||!/^\\d+$/.test(appId))throw new Error(config.error||"Vercel has not supplied a valid numeric Deriv App ID. Check DERIV_APP_ID in Production.");$("derivAppId").value=appId;}catch(error){$("accountStatus").textContent="APP ID NOT READY";$("accountMessage").textContent=error.message||"Could not load the Deriv App ID from Vercel.";btn.disabled=false;return;}
  btn.disabled=true;$("accountStatus").textContent="VERIFYING TOKEN…";$("accountStatus").style.color="var(--amber)";
  $("accountMessage").textContent="Checking your token with Deriv. No trade request is being sent.";
  try{
