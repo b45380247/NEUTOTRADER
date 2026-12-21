@@ -5,7 +5,7 @@ export default async function handler(req, res) {
   }
 
   const token = String(req.body?.token || "").trim();
-  const appId = process.env.DERIV_APP_ID || process.env.VITE_DERIV_APP_ID;
+  const appId = String(req.body?.appId || process.env.DERIV_APP_ID || process.env.VITE_DERIV_APP_ID || "").trim();
   if (!token || token.length > 4096) {
     return res.status(400).json({ error: "Paste a valid Deriv API token in NEUTOTRADER first." });
   }
