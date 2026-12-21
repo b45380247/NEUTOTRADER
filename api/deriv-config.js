@@ -4,7 +4,7 @@ export default function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
   const appId = String(process.env.DERIV_APP_ID || process.env.VITE_DERIV_APP_ID || "").trim();
-  if (!/^\\d+$/.test(appId)) {
+  if (!/^\d+$/.test(appId)) {
     return res.status(503).json({ error: "Deriv App ID is not configured in Vercel Production." });
   }
   res.setHeader("Cache-Control", "no-store");
