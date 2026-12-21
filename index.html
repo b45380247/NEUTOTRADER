@@ -225,7 +225,7 @@ function updateSelectedMarket(){
  $("selectedMarketPrediction").textContent=!total?"Collecting live ticks":labels[selectedMarketType]+" · "+fmt(pct(count,total))+" observed";
  $("selectedMarketDetail").textContent=!total?"Waiting for enough live tick data.":detail+" · "+count+" of "+total+" observations in the selected sample. This is historical frequency, not a next-tick prediction.";
 }
-document.querySelectorAll(".market-pick").forEach(btn=>btn.addEventListener("click",()=>{selectedMarketType=btn.dataset.marketType;updateSelectedMarket();requestLiveProposal();}));
+document.querySelectorAll(".market-pick").forEach(btn=>btn.addEventListener("click",()=>{selectedMarketType=btn.dataset.marketType;updateSelectedMarket();updateEstimator();requestLiveProposal();}));
 
 function updateEstimator(){
  const data=ticks.slice();if(data.length<20){$("edgeValue").textContent="COLLECTING TEST DATA";$("sampleSize").textContent="0";$("strongest").textContent="Need more live ticks";$("edgeNote").textContent="The estimator needs a separate holdout sample before it can assess a possible statistical edge.";return;}
