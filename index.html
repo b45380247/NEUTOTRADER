@@ -45,7 +45,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 <div class="row"><div><div class="label">Selected market</div><div class="metric" id="marketName">Volatility 10 Index</div></div><span class="pill" id="marketState">WAITING FOR TICKS</span></div>
 <div class="controls"><select id="market"><option value="R_10">Volatility 10</option><option value="1HZ10V">Volatility 10 (1s)</option><option value="R_25">Volatility 25</option><option value="1HZ25V">Volatility 25 (1s)</option><option value="R_50">Volatility 50</option><option value="1HZ50V">Volatility 50 (1s)</option><option value="R_75">Volatility 75</option><option value="1HZ75V">Volatility 75 (1s)</option><option value="R_100">Volatility 100</option><option value="1HZ100V">Volatility 100 (1s)</option></select>
 <select id="window"><option>10</option><option>25</option><option selected>50</option><option>75</option><option>100</option></select>
-<select id="refreshInterval" aria-label="Analysis refresh interval"><option value="10" selected>Update every 10 seconds</option><option value="15">Update every 15 seconds</option></select>
+<select id="refreshInterval" aria-label="Analysis refresh interval"><option value="5">Update every 5 seconds</option><option value="10" selected>Update every 10 seconds</option></select>
 <select id="targetDigit"><option value="auto">Auto target digit</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></div>
 <div class="spot-panel">
  <div class="spot-main"><div class="label">Latest spot · live market quote</div><div><span class="spot-value" id="spotValue">—</span><span class="spot-direction" id="spotDirection">—</span></div><div class="small" id="spotTime">Waiting for live tick</div></div>
@@ -64,6 +64,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
  </div>
  <div class="insight-note" id="insightSummary">Market insight will appear after live ticks arrive. These are observed statistics, not a prediction of the next digit.</div>
 </section>
+<section class="card full"><div class="row"><div><div class="label">Market types · observed sample</div><h2 style="margin-top:5px">What the selected market is showing</h2></div><span class="pill">NOT A PREDICTION</span></div><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="insight-card"><div class="label">Even / Odd</div><div class="signal" id="signalEvenOdd">Collecting ticks</div><div class="small" id="signalEvenOddSub">Observed last-digit split</div></div><div class="insight-card"><div class="label">Over / Under 5</div><div class="signal" id="signalOverUnder">Collecting ticks</div><div class="small" id="signalOverUnderSub">Under = digits 0–4 · Over = 5–9</div></div><div class="insight-card"><div class="label">Matches / Differs</div><div class="signal" id="signalMatches">Collecting ticks</div><div class="small" id="signalMatchesSub">Based on selected target digit</div></div><div class="insight-card"><div class="label">Rise / Fall</div><div class="signal" id="signalRiseFall">Collecting ticks</div><div class="small" id="signalRiseFallSub">Based on quote-to-quote changes</div></div></div><div class="insight-note">These labels show which side occurred more often in the selected historical sample. They do not tell you what the next tick will do.</div></section>
 <section class="card wide2"><div class="label">Digit distribution · selected window</div><div class="digits" id="digits"></div><div class="small" style="margin-top:8px">Observed frequency in the selected sample. This is descriptive history, not a guaranteed next-digit prediction.</div></section>
 <section class="card"><div class="label">Even / Odd observed</div><div class="row"><b>Even</b><b id="evenPct">—</b></div><div class="bar"><div class="fill" id="evenBar"></div></div><div class="row"><b>Odd</b><b id="oddPct">—</b></div><div class="bar"><div class="fill" id="oddBar"></div></div></section>
 <section class="card"><div class="label">Over / Under observed</div><div class="row"><b id="underLabel">Under 5</b><b id="underPct">—</b></div><div class="bar"><div class="fill" id="underBar"></div></div><div class="row"><b id="overLabel">Over 5</b><b id="overPct">—</b></div><div class="bar"><div class="fill" id="overBar"></div></div></section>
@@ -114,8 +115,8 @@ function connect(symbol){
      ticks.push({q,d,time:Date.now()});total++;if(ticks.length>500)ticks.shift();
      // Keep the latest quote and last digit tied to each actual tick immediately.
      $("marketState").textContent="LIVE DATA RECEIVED";$("tapeStatus").textContent="LIVE TICKS · BUFFERING";status("CONNECTED · LIVE TICKS",true);
-     $("spotValue").textContent=q;$("heroLastDigit").textContent=d;$("tickCount").textContent=total;$("lastUpdate").textContent=new Date().toLocaleTimeString();
-     if(total===1)render(q,d);return;
+     // Keep collecting every tick, but refresh the visible analysis only on the selected 5- or 10-second cadence.
+     return;
    }
    if(m.msg_type==="subscription"||m.subscription){$("tapeStatus").textContent="SUBSCRIPTION ACTIVE";}
  };
@@ -136,11 +137,24 @@ function render(q,d){
  const entropy=counts.reduce((sum,c)=>{if(!c||!n)return sum;const p=c/n;return sum-p*Math.log2(p)},0);$("insightEntropy").textContent=ds.length?entropy.toFixed(2)+" bits":"—";$("insightEntropySub").textContent="Maximum 3.32 bits for an even 10-digit spread";
  $("insightSummary").textContent=!ds.length?"Market insight will appear after live ticks arrive.":"In the last "+n+" ticks, digit "+auto+" is most frequent ("+fmt(pct(dominantCount,n))+"), with "+fmt(pct(even,n))+" even and "+fmt(pct(odd,n))+" odd. Entropy is "+entropy.toFixed(2)+" bits. This describes the sample only; it does not forecast the next tick.";
  $("evenPct").textContent=fmt(pct(even,n));$("oddPct").textContent=fmt(pct(odd,n));$("evenBar").style.width=(pct(even,n)||0)+"%";$("oddBar").style.width=(pct(odd,n)||0)+"%";
+ const leader=(a,b,left,right)=>a===b?"BALANCED":a>b?left:right;
+ $("signalEvenOdd").textContent=ds.length?leader(even,odd,"EVEN LEADS","ODD LEADS"):"Collecting ticks";
+ $("signalEvenOddSub").textContent=ds.length?fmt(pct(even,n))+" even · "+fmt(pct(odd,n))+" odd · "+n+" ticks":"Observed last-digit split";
+
  const under=ds.filter(x=>x<5).length,over=ds.length-under;$("underPct").textContent=fmt(pct(under,n));$("overPct").textContent=fmt(pct(over,n));$("underBar").style.width=(pct(under,n)||0)+"%";$("overBar").style.width=(pct(over,n)||0)+"%";
+ $("signalOverUnder").textContent=ds.length?leader(over,under,"OVER 5 LEADS","UNDER 5 LEADS"):"Collecting ticks";
+ $("signalOverUnderSub").textContent=ds.length?fmt(pct(over,n))+" over · "+fmt(pct(under,n))+" under · "+n+" ticks":"Under = 0–4 · Over = 5–9";
+
  const chosen=$("targetDigit").value==="auto"?auto:Number($("targetDigit").value),matches=counts[chosen],differs=n-matches;
  $("matchDigit").textContent="Target digit: "+(ds.length?chosen:"—");$("matchPct").textContent=fmt(pct(matches,n));$("differPct").textContent=fmt(pct(differs,n));
+ $("signalMatches").textContent=ds.length?leader(matches,differs,"MATCHES LEAD","DIFFERS LEAD"):"Collecting ticks";
+ $("signalMatchesSub").textContent=ds.length?"Target "+chosen+" · "+fmt(pct(matches,n))+" matches · "+fmt(pct(differs,n))+" differs":"Based on selected target digit";
+
  let rises=0,falls=0;for(let i=1;i<sample.length;i++){if(sample[i].q>sample[i-1].q)rises++;else if(sample[i].q<sample[i-1].q)falls++;}
  const transitions=Math.max(0,sample.length-1);$("risePct").textContent=fmt(pct(rises,transitions));$("fallPct").textContent=fmt(pct(falls,transitions));$("direction").textContent=!transitions?"Waiting for transitions":rises>falls?"RISE transitions lead":falls>rises?"FALL transitions lead":"No directional lead";
+ $("signalRiseFall").textContent=!transitions?"Collecting ticks":leader(rises,falls,"RISE LEADS","FALL LEADS");
+ $("signalRiseFallSub").textContent=transitions?fmt(pct(rises,transitions))+" rise · "+fmt(pct(falls,transitions))+" fall · "+transitions+" changes":"Based on quote-to-quote changes";
+
  const strongest=Math.max(...counts);$("strongest").textContent=ds.length?`Digit ${auto}: ${fmt(pct(strongest,n))}`:"—";$("sampleSize").textContent=ds.length;
  $("edgeValue").textContent="NOT VERIFIED";$("edgeNote").textContent="Historical frequencies only. No live payout comparison or out-of-sample validation.";
  const reason=ds.length<Number($("window").value)?"Insufficient ticks for the selected sample window.":"No verified positive expected value: live payout and independent validation are missing.";$("noTradeReason").textContent=reason;$("noTrade").textContent="NO TRADE";
