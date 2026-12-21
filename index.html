@@ -50,7 +50,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 <header><div class="brand">NEUTOTRADER</div><div class="sub">LIVE MARKET ANALYSIS · NO TRADE EXECUTION</div><div class="status" id="conn"><span class="dot"></span><span id="connText">CONNECTING</span></div></header>
 <main>
 <div class="grid">
-<section class="card full"><h2>Deriv account authorization</h2><div class="row"><span class="small">Authorization status</span><b id="accountStatus">NOT AUTHORIZED</b></div><label class="small" for="apiToken">Deriv API token (private)</label><input id="apiToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your Deriv API token" style="width:100%;margin:7px 0;background:#0a1524;color:var(--txt);border:1px solid #36506c;border-radius:9px;padding:12px;font-size:14px"><div class="controls"><select id="accountSelect" aria-label="Choose Deriv account" hidden><option value="">Select Deriv account</option></select><button id="connectAccount" type="button">Verify Token & Authorize</button></div><div class="small" id="accountMessage">Your token is checked securely through NEUTOTRADER’s server. It is not stored in public code. The app will only show authorized after Deriv confirms the connection. Analysis only; no trades are placed.</div></section>
+<section class="card full"><h2>Deriv account authorization</h2><div class="row"><span class="small">Authorization status</span><b id="accountStatus">NOT AUTHORIZED</b></div><label class="small" for="derivAppId">Deriv App ID (numeric)</label><input id="derivAppId" type="text" inputmode="numeric" autocomplete="off" placeholder="Enter your Deriv App ID" style="width:100%;margin:7px 0;background:#0a1524;color:var(--txt);border:1px solid #36506c;border-radius:9px;padding:12px;font-size:14px"><label class="small" for="apiToken">Deriv API token (private)</label><input id="apiToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your Deriv API token" style="width:100%;margin:7px 0;background:#0a1524;color:var(--txt);border:1px solid #36506c;border-radius:9px;padding:12px;font-size:14px"><div class="controls"><select id="accountSelect" aria-label="Choose Deriv account" hidden><option value="">Select Deriv account</option></select><button id="connectAccount" type="button">Verify Token & Authorize</button></div><div class="small" id="accountMessage">Your token is checked securely through NEUTOTRADER’s server. It is not stored in public code. The app will only show authorized after Deriv confirms the connection. Analysis only; no trades are placed.</div></section>
 <section class="card full">
 <div class="row"><div><div class="label">Selected market</div><div class="metric" id="marketName">Volatility 10 Index</div></div><span class="pill" id="marketState">WAITING FOR TICKS</span></div>
 <div class="controls"><select id="market"><option value="R_10">Volatility 10</option><option value="1HZ10V">Volatility 10 (1s)</option><option value="R_25">Volatility 25</option><option value="1HZ25V">Volatility 25 (1s)</option><option value="R_50">Volatility 50</option><option value="1HZ50V">Volatility 50 (1s)</option><option value="R_75">Volatility 75</option><option value="1HZ75V">Volatility 75 (1s)</option><option value="R_100">Volatility 100</option><option value="1HZ100V">Volatility 100 (1s)</option></select>
@@ -160,7 +160,7 @@ function connect(symbol){
 let accountSocket=null,accountList=[],accountListLoaded=false,sessionToken="";
 function apiMessage(body,status){const e=body?.errors?.[0];if(status===403)return "Deriv denied this token’s permission. The current Options account and OTP endpoints require Trade access; a separate Read permission is not used by this API flow. Check that Trade is enabled for this token.";return e?.message||body?.error||body?.message||("Deriv request failed ("+status+")");}
 async function loadAccounts(token){
- const r=await fetch("/api/deriv-accounts",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({token})});
+ const r=await fetch("/api/deriv-accounts",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({token,appId})});
  const b=await r.json();if(!r.ok)throw new Error(apiMessage(b,r.status));
  const raw=b?.data?.accounts??b?.data??b?.accounts??[];
  accountList=Array.isArray(raw)?raw:(Array.isArray(raw?.accounts)?raw.accounts:[]);
@@ -173,9 +173,9 @@ async function loadAccounts(token){
  return accountList;
 }
 async function connectAccount(){
- const btn=$("connectAccount"),sel=$("accountSelect"),entered=$("apiToken").value.trim();
+ const btn=$("connectAccount"),sel=$("accountSelect"),entered=$("apiToken").value.trim(),appId=$("derivAppId").value.trim();
  if(entered)sessionToken=entered;
- if(!sessionToken){$("accountMessage").textContent="Paste your Deriv API token first.";return;}
+ if(!/^\\d+$/.test(appId)){ $("accountMessage").textContent="Enter your numeric Deriv App ID first.";return;}\n if(!sessionToken){$("accountMessage").textContent="Paste your Deriv API token first.";return;}
  btn.disabled=true;$("accountStatus").textContent="VERIFYING TOKEN…";$("accountStatus").style.color="var(--amber)";
  $("accountMessage").textContent="Checking your token with Deriv. No trade request is being sent.";
  try{
@@ -187,14 +187,14 @@ async function connectAccount(){
   if(accountList.length===1)id=accountList[0].account_id||accountList[0].accountId||accountList[0].id;
   if(!id)throw new Error("Deriv did not return an account ID.");
   $("accountStatus").textContent="REQUESTING DERIV AUTHORIZATION…";
-  const r=await fetch("/api/deriv-otp",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({token:sessionToken,accountId:id})});
+  const r=await fetch("/api/deriv-otp",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({token:sessionToken,accountId:id,appId})});
   const b=await r.json();if(!r.ok)throw new Error(apiMessage(b,r.status));
   const url=b?.data?.url??b?.url;
   if(!url||!/^wss:\/\/api\.derivws\.com\/trading\/v1\/options\/ws\/(demo|real)\?otp=/.test(url))throw new Error("Deriv did not return a valid one-time authorization URL.");
   if(accountSocket){try{accountSocket.close()}catch(_){}}
   accountSocket=new WebSocket(url);const socket=accountSocket;
-  socket.onopen=()=>{if(accountSocket!==socket)return;$("accountStatus").textContent="CHECKING AUTHORIZATION…";$("accountMessage").textContent="Deriv issued a one-time authorization pass. Waiting for confirmation.";socket.send(JSON.stringify({ping:1,req_id:9001}));};
-  socket.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(_){return;}if(m.error){$("accountStatus").textContent="AUTHORIZATION FAILED";$("accountStatus").style.color="var(--red)";$("accountMessage").textContent=m.error.message||"Deriv rejected the authenticated connection.";btn.disabled=false;return;}if(m.req_id===9001||m.msg_type==="ping"){$("accountStatus").textContent="DERIV ACCOUNT AUTHORIZED";$("accountStatus").style.color="var(--green)";$("accountMessage").textContent="Confirmed by Deriv. Account "+id+" is connected through its authenticated WebSocket. Analysis only — no buy or sell requests are sent.";btn.textContent="Reconnect Deriv Account";btn.disabled=false;$("apiToken").value="";sessionToken="";}};
+  socket.onopen=()=>{if(accountSocket!==socket)return;$("accountStatus").textContent="DERIV ACCOUNT AUTHORIZED";$("accountStatus").style.color="var(--green)";$("accountMessage").textContent="Deriv accepted the one-time authenticated WebSocket connection for account "+id+". Analysis only — no buy or sell requests are sent.";btn.textContent="Reconnect Deriv Account";btn.disabled=false;$("apiToken").value="";sessionToken="";};
+  socket.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(_){return;}if(m.error){$("accountStatus").textContent="AUTHORIZATION FAILED";$("accountStatus").style.color="var(--red)";$("accountMessage").textContent=m.error.message||"Deriv rejected the authenticated connection.";btn.disabled=false;return;}};
   socket.onerror=()=>{$("accountStatus").textContent="AUTHORIZATION FAILED";$("accountStatus").style.color="var(--red)";$("accountMessage").textContent="Secure connection failed. Check token permission, App ID and network.";btn.disabled=false;};
   socket.onclose=()=>{if(accountSocket===socket&&$("accountStatus").textContent==="DERIV ACCOUNT AUTHORIZED"){$("accountStatus").textContent="DISCONNECTED";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent="Deriv session closed. Re-enter your token to reconnect.";btn.disabled=false;sessionToken="";accountListLoaded=false;accountList=[];}};
  }catch(e){$("accountStatus").textContent="NOT AUTHORIZED";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent=e.message;btn.disabled=false;}
