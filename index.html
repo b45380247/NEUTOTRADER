@@ -200,6 +200,8 @@ async function connectAccount(){
   socket.onclose=()=>{if(accountSocket===socket&&$("accountStatus").textContent==="DERIV ACCOUNT AUTHORIZED"){$("accountStatus").textContent="DISCONNECTED";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent="Deriv session closed. Re-enter your token to reconnect.";btn.disabled=false;sessionToken="";accountListLoaded=false;accountList=[];}};
  }catch(e){$("accountStatus").textContent="NOT AUTHORIZED";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent=e.message;btn.disabled=false;}
 }
+// Load the public Deriv App ID configured in Vercel so users do not need to retype it.
+(async()=>{try{const r=await fetch("/api/deriv-config",{headers:{"Accept":"application/json"}});const c=await r.json();if(r.ok&&/^\\d+$/.test(String(c.appId||""))){$("derivAppId").value=String(c.appId);$("accountMessage").textContent="Deriv App ID loaded. Paste your private API token, then tap Verify Token & Authorize.";}}catch(_){}})();
 $("connectAccount").addEventListener("click",connectAccount);
 window.addEventListener("pagehide",()=>{sessionToken="";$("apiToken").value="";});
 function pct(a,n){return n?((a/n)*100):null}
