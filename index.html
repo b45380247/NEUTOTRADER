@@ -60,9 +60,6 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 <select id="refreshInterval" aria-label="Analysis refresh interval"><option value="5">Update every 5 seconds</option><option value="10" selected>Update every 10 seconds</option></select>
 <select id="targetDigit"><option value="auto">Auto target digit</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></div>
 <div class="spot-panel">
- <div class="spot-main"><div class="label">Latest spot · live market quote</div><div><span class="spot-value" id="spotValue">—</span><span class="spot-direction" id="spotDirection">—</span></div><div class="small" id="spotTime">Waiting for live tick</div></div>
- <div class="last-digit-wrap"><div class="label">Last digit</div><div class="last-digit-big" id="heroLastDigit">—</div></div>
- <div class="tape-wrap"><div class="row"><div class="label">Live digit tape</div><span class="small">Most recent first</span></div><div class="digit-tape" id="heroDigitTape"></div></div>
  <div class="scanner-inline">
   <div class="row"><div><div class="label">MARKET DIGIT SCANNER</div><div class="small">Selected index and contract · one live scan box</div></div><span class="pill" id="scannerInlineStatus">READY</span></div>
   <div class="market-picks" id="marketPicks"><button type="button" class="market-pick active" data-market-type="even">Even</button><button type="button" class="market-pick" data-market-type="odd">Odd</button><button type="button" class="market-pick" data-market-type="over">Over 5</button><button type="button" class="market-pick" data-market-type="under">Under 5</button><button type="button" class="market-pick" data-market-type="matches">Matches</button><button type="button" class="market-pick" data-market-type="differs">Differs</button><button type="button" class="market-pick" data-market-type="rise">Rise</button><button type="button" class="market-pick" data-market-type="fall">Fall</button></div>
@@ -76,10 +73,11 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
    <div style="grid-column:1/-1"><div class="label">Historical next-digit distribution · 0–9</div><strong id="scanNextDistribution" style="font-size:13px;line-height:1.7">Waiting for scan</strong><div class="small" id="scanNextNote">Historical transitions only; not a guaranteed next-digit prediction.</div></div>
   </div>
  </div>
-</div>
-<div class="row"><span class="small">Ticks collected</span><b id="tickCount">0</b></div>
-<div class="row"><span class="small">Last update</span><b id="lastUpdate">—</b></div>
-</section>
+
+ <div class="spot-main"><div class="label">Latest spot · live market quote</div><div><span class="spot-value" id="spotValue">—</span><span class="spot-direction" id="spotDirection">—</span></div><div class="small" id="spotTime">Waiting for live tick</div></div>
+ <div class="last-digit-wrap"><div class="label">Last digit</div><div class="last-digit-big" id="heroLastDigit">—</div></div>
+ <div class="tape-wrap"><div class="row"><div class="label">Live digit tape</div><span class="small">Most recent first</span></div><div class="digit-tape" id="heroDigitTape"></div></div>
+
 <section class="card full"><div class="label">Market insight · selected sample</div>
  <div class="insight-grid">
   <div class="insight-cell"><div class="label">Dominant digit</div><div class="insight-value" id="insightDominant">—</div><div class="insight-sub" id="insightDominantSub">Waiting for sample</div></div>
@@ -89,9 +87,15 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
  </div>
  <div class="insight-note" id="insightSummary">Market insight will appear after live ticks arrive. These are observed statistics, not a prediction of the next digit.</div>
 </section>
-
-
 <section class="card full"><div class="row"><div><div class="label">Market types · observed sample</div><h2 style="margin-top:5px">What the selected market is showing</h2></div><span class="pill">NOT A PREDICTION</span></div><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="insight-card"><div class="label">Even / Odd</div><div class="signal" id="signalEvenOdd">Collecting ticks</div><div class="small" id="signalEvenOddSub">Observed last-digit split</div></div><div class="insight-card"><div class="label">Over / Under 5</div><div class="signal" id="signalOverUnder">Collecting ticks</div><div class="small" id="signalOverUnderSub">Under = digits 0–4 · Over = 5–9</div></div><div class="insight-card"><div class="label">Matches / Differs</div><div class="signal" id="signalMatches">Collecting ticks</div><div class="small" id="signalMatchesSub">Based on selected target digit</div></div><div class="insight-card"><div class="label">Rise / Fall</div><div class="signal" id="signalRiseFall">Collecting ticks</div><div class="small" id="signalRiseFallSub">Based on quote-to-quote changes</div></div></div><div class="insight-note">These labels show which side occurred more often in the selected historical sample. They do not tell you what the next tick will do.</div></section>
+</div>
+<div class="row"><span class="small">Ticks collected</span><b id="tickCount">0</b></div>
+<div class="row"><span class="small">Last update</span><b id="lastUpdate">—</b></div>
+</section>
+
+
+
+
 <section class="card wide2"><div class="label">Digit distribution · selected window</div><div class="digits" id="digits"></div><div class="small" style="margin-top:8px">Observed frequency in the selected sample. This is descriptive history, not a guaranteed next-digit prediction.</div></section>
 <section class="card"><div class="label">Even / Odd observed</div><div class="row"><b>Even</b><b id="evenPct">—</b></div><div class="bar"><div class="fill" id="evenBar"></div></div><div class="row"><b>Odd</b><b id="oddPct">—</b></div><div class="bar"><div class="fill" id="oddBar"></div></div></section>
 <section class="card"><div class="label">Over / Under observed</div><div class="row"><b id="underLabel">Under 5</b><b id="underPct">—</b></div><div class="bar"><div class="fill" id="underBar"></div></div><div class="row"><b id="overLabel">Over 5</b><b id="overPct">—</b></div><div class="bar"><div class="fill" id="overBar"></div></div></section>
