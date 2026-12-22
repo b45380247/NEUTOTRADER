@@ -89,29 +89,8 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
  </div>
  <div class="insight-note" id="insightSummary">Market insight will appear after live ticks arrive. These are observed statistics, not a prediction of the next digit.</div>
 </section>
-<section class="card full"><div class="row"><div><div class="label">Deep scanner · selected market only</div><h2 style="margin-top:5px">Digit behaviour & transition map</h2></div><span class="pill" id="scannerStatus">WAITING FOR DATA</span></div><div class="small" id="scannerSummary">Collecting a separate history for this exact market. Switching markets does not mix their samples.</div><div class="insight-grid"><div class="insight-cell"><div class="label">Recent 20 ticks · even</div><div class="insight-value" id="scanRecentEven">—</div><div class="insight-sub">Observed distribution</div></div><div class="insight-cell"><div class="label">Recent 20 ticks · odd</div><div class="insight-value" id="scanRecentOdd">—</div><div class="insight-sub">Observed distribution</div></div><div class="insight-cell"><div class="label">Most overdue digit</div><div class="insight-value" id="scanOverdue">—</div><div class="insight-sub" id="scanOverdueSub">Waiting for history</div></div><div class="insight-cell"><div class="label">Current digit</div><div class="insight-value" id="scanCurrentDigit">—</div><div class="insight-sub" id="scanCurrentSub">Next-digit transition sample</div></div></div><h3 style="margin-top:14px">Digit-by-digit scan</h3><div style="overflow-x:auto"><table><thead><tr><th>Digit</th><th>Count</th><th>Recent 20</th><th>Gap</th><th>After current digit</th></tr></thead><tbody id="deepDigitRows"><tr><td colspan="5" style="text-align:left">Waiting for live ticks</td></tr></tbody></table></div><div class="insight-note">“After current digit” is a historical transition count from this market's own tick sequence. It is not a prediction or a promise that the next digit will follow the same pattern.</div></section>
-<section class="card full">
- <div class="label">Choose your market type</div>
- <h2 style="margin-top:6px">Market-specific digit insight</h2>
- <div class="small">Tap a market below. The selected market name and its matching live sample analysis will appear here.</div>
- <div class="market-picks" id="marketPicks">
-  <button type="button" class="market-pick active" data-market-type="even">Even</button>
-  <button type="button" class="market-pick" data-market-type="odd">Odd</button>
-  <button type="button" class="market-pick" data-market-type="over">Over 5</button>
-  <button type="button" class="market-pick" data-market-type="under">Under 5</button>
-  <button type="button" class="market-pick" data-market-type="matches">Matches</button>
-  <button type="button" class="market-pick" data-market-type="differs">Differs</button>
-  <button type="button" class="market-pick" data-market-type="rise">Rise</button>
-  <button type="button" class="market-pick" data-market-type="fall">Fall</button>
- </div>
- <div class="pick-result">
-  <div class="label">Selected market</div>
-  <strong id="selectedMarketType">EVEN</strong>
-  <div class="label">Digit / market insight</div>
-  <div class="signal" id="selectedMarketPrediction">Collecting live ticks</div>
-  <div class="small" id="selectedMarketDetail">Observed even-digit frequency in the selected sample. This is historical analysis, not a forecast of the next tick.</div>
- </div>
-</section>
+
+
 <section class="card full"><div class="row"><div><div class="label">Market types · observed sample</div><h2 style="margin-top:5px">What the selected market is showing</h2></div><span class="pill">NOT A PREDICTION</span></div><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="insight-card"><div class="label">Even / Odd</div><div class="signal" id="signalEvenOdd">Collecting ticks</div><div class="small" id="signalEvenOddSub">Observed last-digit split</div></div><div class="insight-card"><div class="label">Over / Under 5</div><div class="signal" id="signalOverUnder">Collecting ticks</div><div class="small" id="signalOverUnderSub">Under = digits 0–4 · Over = 5–9</div></div><div class="insight-card"><div class="label">Matches / Differs</div><div class="signal" id="signalMatches">Collecting ticks</div><div class="small" id="signalMatchesSub">Based on selected target digit</div></div><div class="insight-card"><div class="label">Rise / Fall</div><div class="signal" id="signalRiseFall">Collecting ticks</div><div class="small" id="signalRiseFallSub">Based on quote-to-quote changes</div></div></div><div class="insight-note">These labels show which side occurred more often in the selected historical sample. They do not tell you what the next tick will do.</div></section>
 <section class="card wide2"><div class="label">Digit distribution · selected window</div><div class="digits" id="digits"></div><div class="small" style="margin-top:8px">Observed frequency in the selected sample. This is descriptive history, not a guaranteed next-digit prediction.</div></section>
 <section class="card"><div class="label">Even / Odd observed</div><div class="row"><b>Even</b><b id="evenPct">—</b></div><div class="bar"><div class="fill" id="evenBar"></div></div><div class="row"><b>Odd</b><b id="oddPct">—</b></div><div class="bar"><div class="fill" id="oddBar"></div></div></section>
