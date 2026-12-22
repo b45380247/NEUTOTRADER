@@ -133,11 +133,11 @@ function connect(symbol){
    socket.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:2}));
    socket.send(JSON.stringify({ticks_history:symbol,count:5000,end:"latest",style:"ticks",req_id:3}));
    socket.send(JSON.stringify({active_symbols:"brief",req_id:1}));
-   noTickTimer=setTimeout(()=>{if(myId!==connectionId||ticks.some(x=>x.live))return;status("NO LIVE TICK · RETRYING",false);$("marketState").textContent="Deriv opened the socket, but no live tick arrived for "+symbol+".";$("tapeStatus").textContent="LIVE STREAM NOT CONFIRMED";scheduleReconnect();},15000);
+   noTickTimer=setTimeout(()=>{if(myId!==connectionId||ticks.some(x=>x.live))return;status("NO LIVE TICK · RETRYING",false);$("marketState").textContent="No live tick received for "+symbol+" after 15 seconds. Check the persistent feed status here; the socket opening alone is not a live connection.";$("tapeStatus").textContent="LIVE STREAM NOT CONFIRMED";scheduleReconnect();},15000);
    setTimeout(()=>{if(myId===connectionId)requestLiveProposal()},250);
  };
  socket.onmessage=(ev)=>{if(myId!==connectionId)return;let m;try{m=JSON.parse(ev.data)}catch(e){return;}
-   if(m.error){const msg=m.error.message||m.error.code||"Deriv API error";if(m.echo_req&&m.echo_req.proposal){$("payoutState").textContent="QUOTE UNAVAILABLE";$("quoteDetail").textContent=msg+" · Check the selected market and quote currency.";return;}status("API ERROR");$("marketState").textContent=msg;$("tapeStatus").textContent="FEED ERROR";return;}
+   if(m.error){const msg=(m.error.code?m.error.code+": ":"")+(m.error.message||"Deriv API error");const req=m.req_id??m.echo_req?.req_id??"unknown";if(m.echo_req&&m.echo_req.proposal){$("payoutState").textContent="QUOTE UNAVAILABLE";$("quoteDetail").textContent=msg+" · Check the selected market and quote currency.";return;}status("DERIV FEED ERROR · REQUEST "+req,false);$("marketState").textContent="Deriv rejected request "+req+": "+msg+" Selected market: "+symbol+". This error will remain visible until a valid live tick arrives."; $("tapeStatus").textContent="DERIV REQUEST REJECTED · "+req;return;}
    if(m.msg_type==="proposal"&&m.proposal){const p=m.proposal;const currency=quoteCurrency;$("payoutState").textContent="LIVE QUOTE RECEIVED";$("quotePayout").textContent=Number(p.payout).toFixed(2)+" "+currency;$("quoteProfit").textContent=(Number(p.payout)-Number(p.ask_price)).toFixed(2)+" "+currency;$("quoteStake").textContent=Number(p.ask_price).toFixed(2)+" "+currency;$("quoteDetail").textContent=(p.longcode||"Deriv price proposal received.")+" · Quote only; no trade placed.";return;}
    if(m.msg_type==="active_symbols"||m.active_symbols){const list=m.active_symbols||m.data?.active_symbols||[];
      const sel=$("market"),current=sel.value;
