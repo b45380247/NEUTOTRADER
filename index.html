@@ -74,6 +74,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
  </div>
  <div class="insight-note" id="insightSummary">Market insight will appear after live ticks arrive. These are observed statistics, not a prediction of the next digit.</div>
 </section>
+<section class="card full"><div class="row"><div><div class="label">Deep scanner · selected market only</div><h2 style="margin-top:5px">Digit behaviour & transition map</h2></div><span class="pill" id="scannerStatus">WAITING FOR DATA</span></div><div class="small" id="scannerSummary">Collecting a separate history for this exact market. Switching markets does not mix their samples.</div><div class="insight-grid"><div class="insight-cell"><div class="label">Recent 20 ticks · even</div><div class="insight-value" id="scanRecentEven">—</div><div class="insight-sub">Observed distribution</div></div><div class="insight-cell"><div class="label">Recent 20 ticks · odd</div><div class="insight-value" id="scanRecentOdd">—</div><div class="insight-sub">Observed distribution</div></div><div class="insight-cell"><div class="label">Most overdue digit</div><div class="insight-value" id="scanOverdue">—</div><div class="insight-sub" id="scanOverdueSub">Waiting for history</div></div><div class="insight-cell"><div class="label">Current digit</div><div class="insight-value" id="scanCurrentDigit">—</div><div class="insight-sub" id="scanCurrentSub">Next-digit transition sample</div></div></div><h3 style="margin-top:14px">Digit-by-digit scan</h3><div style="overflow-x:auto"><table><thead><tr><th>Digit</th><th>Count</th><th>Recent 20</th><th>Gap</th><th>After current digit</th></tr></thead><tbody id="deepDigitRows"><tr><td colspan="5" style="text-align:left">Waiting for live ticks</td></tr></tbody></table></div><div class="insight-note">“After current digit” is a historical transition count from this market's own tick sequence. It is not a prediction or a promise that the next digit will follow the same pattern.</div></section>
 <section class="card full">
  <div class="label">Choose your market type</div>
  <h2 style="margin-top:6px">Market-specific digit insight</h2>
@@ -114,12 +115,12 @@ const $=id=>document.getElementById(id);
 const names={R_10:"Volatility 10 Index","1HZ10V":"Volatility 10 (1s)",R_25:"Volatility 25 Index","1HZ25V":"Volatility 25 (1s)",R_50:"Volatility 50 Index","1HZ50V":"Volatility 50 (1s)",R_75:"Volatility 75 Index","1HZ75V":"Volatility 75 (1s)",R_100:"Volatility 100 Index","1HZ100V":"Volatility 100 (1s)"};
 // Deriv documents this public endpoint for unauthenticated live market data.
 const endpoint="wss://api.derivws.com/trading/v1/options/ws/public";
-let ws=null,ticks=[],total=0,reconnectTimer=null,retry=0,activeSymbol="",pipSizes={},manualClose=false,connectionId=0,refreshTimer=null,proposalReq=100,quoteCurrency="USD";
+let ws=null,ticks=[],total=0,marketHistory={},reconnectTimer=null,retry=0,activeSymbol="",pipSizes={},manualClose=false,connectionId=0,refreshTimer=null,proposalReq=100,quoteCurrency="USD";
 function status(s,good=false){$("connText").textContent=s;$("conn").style.color=good?"var(--green)":"var(--amber)";}
 function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o));}
 function scheduleReconnect(){if(manualClose||!navigator.onLine||reconnectTimer)return;const delay=Math.min(15000,1500*Math.pow(2,retry++));status("RECONNECTING IN "+Math.ceil(delay/1000)+"s");reconnectTimer=setTimeout(()=>{reconnectTimer=null;connect(activeSymbol||$("market").value)},delay);}
 function digitOf(quote,pip){const places=Number.isFinite(Number(pip))?Math.max(0,Math.min(8,Number(pip))):2;const s=Number(quote).toFixed(places);const m=s.match(/(\d)$/);return m?Number(m[1]):null;}
-function resetView(symbol){activeSymbol=symbol;ticks=[];total=0;$("payoutState").textContent="WAITING FOR LIVE QUOTE";$("quotePayout").textContent="—";$("quoteProfit").textContent="—";$("quoteDetail").textContent="Select a market type to request a fresh quote.";$("marketName").textContent=names[symbol]||symbol;$("marketState").textContent="WAITING FOR TICKS";$("tickCount").textContent="0";$("spotValue").textContent="—";$("heroLastDigit").textContent="—";$("lastUpdate").textContent="—";$("tapeStatus").textContent="LIVE FEED PENDING";render();}
+function resetView(symbol){activeSymbol=symbol;ticks=(marketHistory[symbol]||[]).slice(-5000);total=ticks.length;$("payoutState").textContent="WAITING FOR LIVE QUOTE";$("quotePayout").textContent="—";$("quoteProfit").textContent="—";$("quoteDetail").textContent="Select a market type to request a fresh quote.";$("marketName").textContent=names[symbol]||symbol;$("marketState").textContent="WAITING FOR TICKS";$("tickCount").textContent="0";$("spotValue").textContent="—";$("heroLastDigit").textContent="—";$("lastUpdate").textContent="—";$("tapeStatus").textContent="LIVE FEED PENDING";render();}
 function connect(symbol){
  if(!symbol)return;manualClose=false;resetView(symbol);if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
  const myId=++connectionId;
@@ -146,7 +147,7 @@ function connect(symbol){
    const t=(m.msg_type==="tick"?m.tick:null)||m.tick||m.data?.tick;
    if(t&&t.quote!==undefined){if(t.symbol&&t.symbol!==symbol)return;const q=Number(t.quote);if(!Number.isFinite(q))return;
      const precision=t.pip_size??pipSizes[symbol]??pipSizes[t.symbol]??2;const d=digitOf(q,precision);if(d===null)return;
-     ticks.push({q,d,time:Date.now()});total++;if(ticks.length>5000)ticks.shift();
+     ticks.push({q,d,time:Date.now()});total++;if(ticks.length>5000)ticks.shift();marketHistory[symbol]=ticks.slice(-5000);
      // Keep the latest quote and last digit tied to each actual tick immediately.
      $("marketState").textContent="LIVE DATA RECEIVED";$("tapeStatus").textContent="LIVE TICKS · BUFFERING";status("CONNECTED · LIVE TICKS",true);
      // Keep collecting every tick, but refresh the visible analysis only on the selected 5- or 10-second cadence.
@@ -243,7 +244,24 @@ function render(q,d){
  const reason=ds.length<Number($("window").value)?"Insufficient ticks for the selected sample window.":"No verified positive expected value: live payout and independent validation are missing.";$("noTradeReason").textContent=reason;$("noTrade").textContent="NO TRADE";
  $("tape").innerHTML=ticks.slice(-18).reverse().map(x=>`<span class="tick">${x.q} · <b>${x.d}</b></span>`).join("");
  updateSelectedMarket();
+ renderDeepScanner();
  updateEstimator();
+}
+
+function renderDeepScanner(){
+ const ds=ticks.map(x=>x.d),n=ds.length;
+ $("scannerStatus").textContent=n>=100?"SCANNING · "+n+" TICKS":n?"COLLECTING · "+n+" TICKS":"WAITING FOR DATA";
+ if(!n){$("scannerSummary").textContent="No live ticks received for this market yet.";$("deepDigitRows").innerHTML='<tr><td colspan="5" style="text-align:left">Waiting for live ticks</td></tr>';return;}
+ const recent=ds.slice(-20),prior=ds.slice(-Math.min(100,Math.max(0,n-20)),-20),even=recent.filter(d=>d%2===0).length,odd=recent.length-even;
+ $("scanRecentEven").textContent=(even/recent.length*100).toFixed(1)+"%";$("scanRecentOdd").textContent=(odd/recent.length*100).toFixed(1)+"%";
+ const gaps=Array(10).fill(n);for(let i=n-1;i>=0;i--)if(gaps[ds[i]]===n)gaps[ds[i]]=n-1-i;
+ const overdue=Math.max(...gaps),overDigit=gaps.indexOf(overdue);$("scanOverdue").textContent=String(overDigit);$("scanOverdueSub").textContent=overdue+" ticks since last seen";
+ const current=ds[n-1],transitions=Array(10).fill(0);let totalTransitions=0;
+ for(let i=1;i<n;i++)if(ds[i-1]===current){transitions[ds[i]]++;totalTransitions++;}
+ $("scanCurrentDigit").textContent=String(current);$("scanCurrentSub").textContent=totalTransitions+" historical transitions after digit "+current;
+ const counts=Array(10).fill(0),recentCounts=Array(10).fill(0);ds.forEach(d=>counts[d]++);recent.forEach(d=>recentCounts[d]++);
+ $("scannerSummary").textContent="Scanning "+(names[activeSymbol]||activeSymbol)+" independently. "+n+" retained ticks; recent 20 compared with "+prior.length+" earlier ticks. Transition counts use only this market's sequence.";
+ $("deepDigitRows").innerHTML=counts.map((c,d)=>{const nextPct=totalTransitions?transitions[d]/totalTransitions*100:0;const recentPct=recent.length?recentCounts[d]/recent.length*100:0;return '<tr><td><b>'+d+'</b></td><td>'+c+'</td><td>'+recentPct.toFixed(1)+'%</td><td>'+gaps[d]+'</td><td>'+(totalTransitions?transitions[d]+' · '+nextPct.toFixed(1)+'%':'—')+'</td></tr>';}).join("");
 }
 
 let selectedMarketType="even";
