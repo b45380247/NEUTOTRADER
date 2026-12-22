@@ -310,7 +310,7 @@ function renderMarketScan(){
  $("marketScanHint").textContent=marketScanActive?"Live analysis is updating for "+(names[activeSymbol]||activeSymbol)+".":"Choose a contract above, then tap the circle to scan this exact market on the selected index.";
  panel.hidden=!marketScanActive;
  if(!marketScanActive)return;
- const ds=ticks.map(x=>x.d),n=ds.length,labels={even:"EVEN",odd:"ODD",over:"OVER 5",under:"UNDER 5",matches:"MATCHES",differs:"DIFFERS",rise:"RISE",fall:"FALL"};
+ const tickSample=ticks.slice(-Math.min(Number($("window").value),ticks.length)),ds=tickSample.map(x=>x.d),n=ds.length,labels={even:"EVEN",odd:"ODD",over:"OVER 5",under:"UNDER 5",matches:"MATCHES",differs:"DIFFERS",rise:"RISE",fall:"FALL"};
  $("scanContractName").textContent=labels[selectedMarketType];$("scanLastDigit").textContent=n?String(ds[n-1]):"—";
  if(!n){$("scanContractRate").textContent="WAITING FOR TICKS";$("scanNextDigit").textContent="—";$("scanNextDistribution").textContent="No tick history received yet.";$("marketScanState").textContent="WAITING FOR LIVE TICKS";return;}
  const sample=ds.slice(-Math.min(Number($("window").value),n));let hits=0,den=sample.length;
@@ -319,7 +319,7 @@ function renderMarketScan(){
  else if(selectedMarketType==="over")hits=sample.filter(d=>d>4).length;
  else if(selectedMarketType==="under")hits=sample.filter(d=>d<5).length;
  else if(selectedMarketType==="matches"||selectedMarketType==="differs"){const target=$("targetDigit").value==="auto"?getAutoTarget():Number($("targetDigit").value);hits=sample.filter(d=>selectedMarketType==="matches"?d===target:d!==target).length;}
- else {den=Math.max(0,sample.length-1);for(let i=1;i<sample.length;i++)if(selectedMarketType==="rise"?ticks[i]?.q>ticks[i-1]?.q:ticks[i]?.q<ticks[i-1]?.q)hits++;}
+ else {den=Math.max(0,sample.length-1);for(let i=1;i<sample.length;i++)if(selectedMarketType==="rise"?tickSample[i]?.q>tickSample[i-1]?.q:tickSample[i]?.q<tickSample[i-1]?.q)hits++;}
  $("scanContractRate").textContent=den?((hits/den)*100).toFixed(1)+"% · "+hits+"/"+den:"COLLECTING";
  const current=ds[n-1],next=Array(10).fill(0);let transitions=0;
  for(let i=1;i<n;i++)if(ds[i-1]===current){next[ds[i]]++;transitions++;}
