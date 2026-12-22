@@ -47,7 +47,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 
 .scanner-inline{margin:12px 0 0;padding:13px;border:1px solid #2b5260;border-radius:13px;background:linear-gradient(145deg,#0c2230,#091824)}.scanner-inline-controls{display:flex;align-items:center;gap:14px;margin-top:10px}.scanner-inline .scan-orb{width:88px;height:88px;flex-basis:88px}.scanner-digit-output{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px;border:1px solid #28634d;border-radius:12px;background:#102b25}.scanner-digit-big{display:grid;place-items:center;width:76px;height:76px;flex:0 0 76px;border-radius:18px;background:#123c2e;border:1px solid #398765;color:var(--green);font-size:48px;font-weight:900}.scanner-digit-output .small{flex:1}.scanner-inline .scan-result{margin-top:12px}.scanner-inline .scan-result strong{overflow-wrap:anywhere}@media(max-width:380px){.scanner-inline-controls{gap:10px}.scanner-inline .scan-orb{width:78px;height:78px;flex-basis:78px;font-size:11px}.scanner-digit-big{width:66px;height:66px;flex-basis:66px;font-size:42px}} 
 .quote-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}.quote-row b{color:var(--green)}
-</style></head>
+.spot-analysis-block{padding:12px 14px;border-top:1px solid var(--line)}.spot-analysis-block .insight-grid{margin-top:8px}.spot-analysis-block .insight-cell{padding:9px}.spot-analysis-block .insight-value{font-size:20px}</style></head>
 <body>
 <header><div class="brand">NEUTOTRADER</div><div class="sub">LIVE MARKET ANALYSIS · NO TRADE EXECUTION</div><div class="status" id="conn"><span class="dot"></span><span id="connText">CONNECTING</span></div></header>
 <main>
@@ -78,7 +78,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
  <div class="last-digit-wrap"><div class="label">Last digit</div><div class="last-digit-big" id="heroLastDigit">—</div></div>
  <div class="tape-wrap"><div class="row"><div class="label">Live digit tape</div><span class="small">Most recent first</span></div><div class="digit-tape" id="heroDigitTape"></div></div>
 
-<section class="card full"><div class="label">Market insight · selected sample</div>
+<div class="spot-analysis-block"><div class="label">Market insight · selected sample</div>
  <div class="insight-grid">
   <div class="insight-cell"><div class="label">Dominant digit</div><div class="insight-value" id="insightDominant">—</div><div class="insight-sub" id="insightDominantSub">Waiting for sample</div></div>
   <div class="insight-cell"><div class="label">Even / Odd</div><div class="insight-value" id="insightParity">—</div><div class="insight-sub" id="insightParitySub">Observed sample split</div></div>
@@ -86,11 +86,11 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
   <div class="insight-cell"><div class="label">Digit entropy</div><div class="insight-value" id="insightEntropy">—</div><div class="insight-sub" id="insightEntropySub">0–3.32 bits · higher means more even spread</div></div>
  </div>
  <div class="insight-note" id="insightSummary">Market insight will appear after live ticks arrive. These are observed statistics, not a prediction of the next digit.</div>
-</section>
-<section class="card full"><div class="row"><div><div class="label">Market types · observed sample</div><h2 style="margin-top:5px">What the selected market is showing</h2></div><span class="pill">NOT A PREDICTION</span></div><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="insight-card"><div class="label">Even / Odd</div><div class="signal" id="signalEvenOdd">Collecting ticks</div><div class="small" id="signalEvenOddSub">Observed last-digit split</div></div><div class="insight-card"><div class="label">Over / Under 5</div><div class="signal" id="signalOverUnder">Collecting ticks</div><div class="small" id="signalOverUnderSub">Under = digits 0–4 · Over = 5–9</div></div><div class="insight-card"><div class="label">Matches / Differs</div><div class="signal" id="signalMatches">Collecting ticks</div><div class="small" id="signalMatchesSub">Based on selected target digit</div></div><div class="insight-card"><div class="label">Rise / Fall</div><div class="signal" id="signalRiseFall">Collecting ticks</div><div class="small" id="signalRiseFallSub">Based on quote-to-quote changes</div></div></div><div class="insight-note">These labels show which side occurred more often in the selected historical sample. They do not tell you what the next tick will do.</div></section>
 </div>
+<div class="spot-analysis-block"><div class="row"><div><div class="label">Market types · observed sample</div><h2 style="margin-top:5px">What the selected market is showing</h2></div><span class="pill">NOT A PREDICTION</span></div><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="insight-card"><div class="label">Even / Odd</div><div class="signal" id="signalEvenOdd">Collecting ticks</div><div class="small" id="signalEvenOddSub">Observed last-digit split</div></div><div class="insight-card"><div class="label">Over / Under 5</div><div class="signal" id="signalOverUnder">Collecting ticks</div><div class="small" id="signalOverUnderSub">Under = digits 0–4 · Over = 5–9</div></div><div class="insight-card"><div class="label">Matches / Differs</div><div class="signal" id="signalMatches">Collecting ticks</div><div class="small" id="signalMatchesSub">Based on selected target digit</div></div><div class="insight-card"><div class="label">Rise / Fall</div><div class="signal" id="signalRiseFall">Collecting ticks</div><div class="small" id="signalRiseFallSub">Based on quote-to-quote changes</div></div></div><div class="insight-note">These labels show which side occurred more often in the selected historical sample. They do not tell you what the next tick will do.</div></div>
 <div class="row"><span class="small">Ticks collected</span><b id="tickCount">0</b></div>
 <div class="row"><span class="small">Last update</span><b id="lastUpdate">—</b></div>
+</div>
 </section>
 
 
