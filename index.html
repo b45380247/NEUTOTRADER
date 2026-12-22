@@ -115,7 +115,7 @@ const $=id=>document.getElementById(id);
 const names={R_10:"Volatility 10 Index","1HZ10V":"Volatility 10 (1s)",R_25:"Volatility 25 Index","1HZ25V":"Volatility 25 (1s)",R_50:"Volatility 50 Index","1HZ50V":"Volatility 50 (1s)",R_75:"Volatility 75 Index","1HZ75V":"Volatility 75 (1s)",R_100:"Volatility 100 Index","1HZ100V":"Volatility 100 (1s)"};
 // Deriv documents this public endpoint for unauthenticated live market data.
 const endpoint="wss://api.derivws.com/trading/v1/options/ws/public";
-let ws=null,ticks=[],total=0,marketHistory={},reconnectTimer=null,retry=0,activeSymbol="",pipSizes={},manualClose=false,connectionId=0,refreshTimer=null,proposalReq=100,quoteCurrency="USD";
+let ws=null,ticks=[],total=0,marketHistory={},reconnectTimer=null,noTickTimer=null,retry=0,activeSymbol="",pipSizes={},manualClose=false,connectionId=0,refreshTimer=null,proposalReq=100,quoteCurrency="USD";
 function status(s,good=false){$("connText").textContent=s;$("conn").style.color=good?"var(--green)":"var(--amber)";}
 function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o));}
 function scheduleReconnect(){if(manualClose||!navigator.onLine||reconnectTimer)return;const delay=Math.min(15000,1500*Math.pow(2,retry++));status("RECONNECTING IN "+Math.ceil(delay/1000)+"s");reconnectTimer=setTimeout(()=>{reconnectTimer=null;connect(activeSymbol||$("market").value)},delay);}
@@ -128,11 +128,12 @@ function connect(symbol){
  status("CONNECTING");
  try{ws=new WebSocket(endpoint)}catch(e){status("CONNECTION ERROR");$("marketState").textContent="Could not create WebSocket";scheduleReconnect();return;}
  const socket=ws;
- socket.onopen=()=>{if(myId!==connectionId)return;retry=0;status("CONNECTED · SUBSCRIBING TO LIVE TICKS",true);$("tapeStatus").textContent="CONNECTED · SUBSCRIBING";
-   // Start the selected market subscription immediately; do not make live ticks depend on active_symbols.
+ socket.onopen=()=>{if(myId!==connectionId)return;retry=0;status("SOCKET OPEN · WAITING FOR FIRST TICK",false);$("marketState").textContent="WAITING FOR FIRST LIVE TICK";$("tapeStatus").textContent="SUBSCRIBING TO "+symbol;
+   // Subscribe to live ticks and load a real historical sample for this exact market.
    socket.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:2}));
-   // Request symbol metadata separately; it is optional and must not block the tick stream.
+   socket.send(JSON.stringify({ticks_history:symbol,count:5000,end:"latest",style:"ticks",req_id:3}));
    socket.send(JSON.stringify({active_symbols:"brief",req_id:1}));
+   noTickTimer=setTimeout(()=>{if(myId!==connectionId||ticks.some(x=>x.live))return;status("NO LIVE TICK · RETRYING",false);$("marketState").textContent="Deriv opened the socket, but no live tick arrived for "+symbol+".";$("tapeStatus").textContent="LIVE STREAM NOT CONFIRMED";scheduleReconnect();},15000);
    setTimeout(()=>{if(myId===connectionId)requestLiveProposal()},250);
  };
  socket.onmessage=(ev)=>{if(myId!==connectionId)return;let m;try{m=JSON.parse(ev.data)}catch(e){return;}
@@ -143,20 +144,31 @@ function connect(symbol){
      const markets=list.filter(item=>item?.symbol&&/volatility/i.test(item.display_name||item.market_display_name||""));
      if(markets.length){const sorted=markets.sort((a,b)=>(a.display_name||a.symbol).localeCompare(b.display_name||b.symbol,undefined,{numeric:true}));sel.innerHTML=sorted.map(item=>{const label=item.display_name||item.market_display_name||item.symbol;names[item.symbol]=label;if(item.pip!==undefined)pipSizes[item.symbol]=Number(item.pip);return '<option value="'+item.symbol.replace(/"/g,"&quot;")+'">'+label+'</option>';}).join("");if(sorted.some(x=>x.symbol===current))sel.value=current;else if(!names[sel.value])sel.value=sorted[0].symbol;}
      for(const item of list){if(item?.symbol&&item?.pip!==undefined)pipSizes[item.symbol]=Number(item.pip);}return;}
+   // Populate the scanner from Deriv history while the live subscription starts.
+   const h=m.history||m.data?.history;
+   if(h&&Array.isArray(h.prices)&&Array.isArray(h.times)){
+     const precision=m.pip_size??pipSizes[symbol]??2;
+     const historic=h.prices.map((price,i)=>{const q=Number(price),time=Number(h.times[i])*1000,d=digitOf(q,precision);return Number.isFinite(q)&&Number.isFinite(time)&&d!==null?{q,d,time,live:false}:null;}).filter(Boolean);
+     const merged=new Map();[...historic,...ticks].forEach(x=>merged.set(String(x.time)+"|"+String(x.q),x));
+     ticks=[...merged.values()].sort((a,b)=>a.time-b.time).slice(-5000);total=ticks.length;marketHistory[symbol]=ticks.slice();
+     render();$("marketState").textContent="HISTORY LOADED · WAITING FOR LIVE TICK";$("tapeStatus").textContent="HISTORICAL SAMPLE LOADED · LIVE STREAM PENDING";
+     return;
+   }
    // Deriv tick stream responses use msg_type:'tick' and tick:{quote,symbol,pip_size,...}.
    const t=(m.msg_type==="tick"?m.tick:null)||m.tick||m.data?.tick;
    if(t&&t.quote!==undefined){if(t.symbol&&t.symbol!==symbol)return;const q=Number(t.quote);if(!Number.isFinite(q))return;
      const precision=t.pip_size??pipSizes[symbol]??pipSizes[t.symbol]??2;const d=digitOf(q,precision);if(d===null)return;
-     ticks.push({q,d,time:Date.now()});total++;if(ticks.length>5000)ticks.shift();marketHistory[symbol]=ticks.slice(-5000);
-     // Keep the latest quote and last digit tied to each actual tick immediately.
-     $("marketState").textContent="LIVE DATA RECEIVED";$("tapeStatus").textContent="LIVE TICKS · BUFFERING";status("CONNECTED · LIVE TICKS",true);
-     // Keep collecting every tick, but refresh the visible analysis only on the selected 5- or 10-second cadence.
+     if(noTickTimer){clearTimeout(noTickTimer);noTickTimer=null;}
+     ticks.push({q,d,time:Date.now(),live:true});total++;if(ticks.length>5000)ticks.shift();marketHistory[symbol]=ticks.slice(-5000);
+     // Confirm live status only after an actual valid tick for the selected market arrives.
+     $("marketState").textContent="LIVE DATA RECEIVED";$("tapeStatus").textContent="LIVE TICKS RECEIVED";status("CONNECTED · LIVE TICKS",true);
+     render();
      return;
    }
    if(m.msg_type==="subscription"||m.subscription){$("tapeStatus").textContent="SUBSCRIPTION ACTIVE";}
  };
  socket.onerror=()=>{if(myId!==connectionId)return;status("CONNECTION ERROR · CHECK NETWORK");$("marketState").textContent="WebSocket error — retrying";};
- socket.onclose=()=>{if(myId!==connectionId)return;status("DISCONNECTED");$("tapeStatus").textContent="FEED DISCONNECTED";scheduleReconnect();};
+ socket.onclose=()=>{if(myId!==connectionId)return;if(noTickTimer){clearTimeout(noTickTimer);noTickTimer=null;}status("DISCONNECTED");$("tapeStatus").textContent="FEED DISCONNECTED";scheduleReconnect();};
 }
 let accountSocket=null,accountList=[],accountListLoaded=false,sessionToken="";
 function apiMessage(body,status){const e=body?.errors?.[0];if(status===403)return "Deriv denied this token’s permission. The current Options account and OTP endpoints require Trade access; a separate Read permission is not used by this API flow. Check that Trade is enabled for this token.";return e?.message||body?.error||body?.message||("Deriv request failed ("+status+")");}
