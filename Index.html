@@ -45,6 +45,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 .scan-launch{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:13px 0;padding:12px;border:1px solid var(--line);border-radius:13px;background:#081522}.scan-orb{width:104px;height:104px;flex:0 0 104px;border-radius:50%;border:3px solid var(--cyan);background:radial-gradient(circle at 35% 30%,#1b4860,#0b1c2b 68%);color:#e9f8ff;font-weight:900;font-size:13px;letter-spacing:.5px;box-shadow:0 0 0 5px #55d6e81a,0 0 22px #55d6e833;cursor:pointer}.scan-orb.active{border-color:var(--green);box-shadow:0 0 0 6px #4bd39a22,0 0 25px #4bd39a66;color:var(--green)}.scan-orb:disabled{opacity:.55}.scan-readout{flex:1;min-width:145px}.scan-readout b{display:block;font-size:15px;margin:4px 0;color:var(--green)}.scan-result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.scan-result>div{background:#0a1524;border:1px solid var(--line);border-radius:9px;padding:10px}.scan-result strong{display:block;font-size:18px;margin-top:4px;color:var(--cyan)}
 @media(max-width:380px){.market-picks{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+.scanner-inline{margin:12px 12px 14px;padding:13px;border:1px solid #2b5260;border-radius:13px;background:linear-gradient(145deg,#0c2230,#091824)}.scanner-inline-controls{display:flex;align-items:center;gap:14px;margin-top:10px}.scanner-inline .scan-orb{width:88px;height:88px;flex-basis:88px}.scanner-digit-output{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px;border:1px solid #28634d;border-radius:12px;background:#102b25}.scanner-digit-big{display:grid;place-items:center;width:76px;height:76px;flex:0 0 76px;border-radius:18px;background:#123c2e;border:1px solid #398765;color:var(--green);font-size:48px;font-weight:900}.scanner-digit-output .small{flex:1}.scanner-inline .scan-result{margin-top:12px}.scanner-inline .scan-result strong{overflow-wrap:anywhere}@media(max-width:380px){.scanner-inline-controls{gap:10px}.scanner-inline .scan-orb{width:78px;height:78px;flex-basis:78px;font-size:11px}.scanner-digit-big{width:66px;height:66px;flex-basis:66px;font-size:42px}} 
 .quote-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}.quote-row b{color:var(--green)}
 </style></head>
 <body>
@@ -62,6 +63,18 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
  <div class="spot-main"><div class="label">Latest spot · live market quote</div><div><span class="spot-value" id="spotValue">—</span><span class="spot-direction" id="spotDirection">—</span></div><div class="small" id="spotTime">Waiting for live tick</div></div>
  <div class="last-digit-wrap"><div class="label">Last digit</div><div class="last-digit-big" id="heroLastDigit">—</div></div>
  <div class="tape-wrap"><div class="row"><div class="label">Live digit tape</div><span class="small">Most recent first</span></div><div class="digit-tape" id="heroDigitTape"></div></div>
+ <div class="scanner-inline">
+  <div class="row"><div><div class="label">Selected contract scanner</div><div class="small">Scan this selected index and contract only</div></div><span class="pill" id="scannerInlineStatus">READY</span></div>
+  <div class="scanner-inline-controls"><button type="button" class="scan-orb" id="marketScanButton" aria-pressed="false">TAP TO<br>SCAN</button><div class="scan-readout"><div class="label">Scanner status</div><b id="marketScanState">SCAN NOT STARTED</b><div class="small" id="marketScanHint">Choose a contract below, then scan this market. The scan stops automatically after 50 fresh live ticks.</div></div></div>
+  <div class="scanner-digit-output" id="scannerDigitOutput" hidden><div class="label">Historical candidate digit · not guaranteed</div><div class="scanner-digit-big" id="scanNextDigit">—</div><div class="small" id="scanCandidateDetail">Waiting for completed scan.</div></div>
+  <div class="scan-result" id="marketScanResult" hidden>
+   <div><div class="label">Selected contract</div><strong id="scanContractName">—</strong></div>
+   <div><div class="label">Scan sample</div><strong id="scanContractRate">—</strong></div>
+   <div><div class="label">Latest digit in scan</div><strong id="scanLastDigit">—</strong></div>
+   <div><div class="label">Transition history</div><strong id="scanTransitionCount">—</strong></div>
+   <div style="grid-column:1/-1"><div class="label">Historical next-digit distribution · 0–9</div><strong id="scanNextDistribution" style="font-size:13px;line-height:1.7">Waiting for scan</strong><div class="small" id="scanNextNote">Historical transitions only; not a guaranteed next-digit prediction.</div></div>
+  </div>
+ </div>
 </div>
 <div class="row"><span class="small">Ticks collected</span><b id="tickCount">0</b></div>
 <div class="row"><span class="small">Last update</span><b id="lastUpdate">—</b></div>
@@ -89,17 +102,6 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
   <button type="button" class="market-pick" data-market-type="differs">Differs</button>
   <button type="button" class="market-pick" data-market-type="rise">Rise</button>
   <button type="button" class="market-pick" data-market-type="fall">Fall</button>
- </div>
- <div class="scan-launch">
-  <button type="button" class="scan-orb" id="marketScanButton" aria-pressed="false">TAP TO<br>SCAN</button>
-  <div class="scan-readout"><div class="label">Specific market scanner</div><b id="marketScanState">SCAN NOT STARTED</b><div class="small" id="marketScanHint">Choose a contract above, then tap the circle to scan this exact market on the selected index.</div></div>
- </div>
- <div class="scan-result" id="marketScanResult" hidden>
-  <div><div class="label">Selected contract</div><strong id="scanContractName">—</strong></div>
-  <div><div class="label">Market sample</div><strong id="scanContractRate">—</strong></div>
-  <div><div class="label">Latest digit</div><strong id="scanLastDigit">—</strong></div>
-  <div><div class="label">Historical next-digit leader</div><strong id="scanNextDigit">—</strong></div>
-  <div style="grid-column:1/-1"><div class="label">Next-digit history after latest digit · 0–9</div><strong id="scanNextDistribution" style="font-size:13px;line-height:1.7">Waiting for scan</strong><div class="small" id="scanNextNote">Historical transitions only; not a guaranteed next-digit prediction.</div></div>
  </div>
  <div class="pick-result">
   <div class="label">Selected market</div>
@@ -132,7 +134,7 @@ function status(s,good=false){$("connText").textContent=s;$("conn").style.color=
 function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o));}
 function scheduleReconnect(){if(manualClose||!navigator.onLine||reconnectTimer)return;const delay=Math.min(15000,1500*Math.pow(2,retry++));status("RECONNECTING IN "+Math.ceil(delay/1000)+"s");reconnectTimer=setTimeout(()=>{reconnectTimer=null;connect(activeSymbol||$("market").value)},delay);}
 function digitOf(quote,pip){const places=Number.isFinite(Number(pip))?Math.max(0,Math.min(8,Number(pip))):2;const s=Number(quote).toFixed(places);const m=s.match(/(\d)$/);return m?Number(m[1]):null;}
-function resetView(symbol){activeSymbol=symbol;ticks=(marketHistory[symbol]||[]).slice(-5000);total=ticks.length;$("payoutState").textContent="WAITING FOR LIVE QUOTE";$("quotePayout").textContent="—";$("quoteProfit").textContent="—";$("quoteDetail").textContent="Select a market type to request a fresh quote.";$("marketName").textContent=names[symbol]||symbol;$("marketState").textContent="WAITING FOR TICKS";$("tickCount").textContent="0";$("spotValue").textContent="—";$("heroLastDigit").textContent="—";$("lastUpdate").textContent="—";$("tapeStatus").textContent="LIVE FEED PENDING";render();}
+function resetView(symbol){activeSymbol=symbol;marketScanActive=false;marketScanTicks=[];marketScanResultTicks=[];ticks=(marketHistory[symbol]||[]).slice(-5000);total=ticks.length;$("payoutState").textContent="WAITING FOR LIVE QUOTE";$("quotePayout").textContent="—";$("quoteProfit").textContent="—";$("quoteDetail").textContent="Select a market type to request a fresh quote.";$("marketName").textContent=names[symbol]||symbol;$("marketState").textContent="WAITING FOR TICKS";$("tickCount").textContent="0";$("spotValue").textContent="—";$("heroLastDigit").textContent="—";$("lastUpdate").textContent="—";$("tapeStatus").textContent="LIVE FEED PENDING";render();}
 function connect(symbol){
  if(!symbol)return;manualClose=false;resetView(symbol);if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
  const myId=++connectionId;
@@ -309,8 +311,10 @@ function renderMarketScan(){
  button.disabled=marketScanActive;
  button.innerHTML=marketScanActive?"SCANNING<br>"+marketScanTicks.length+"/"+marketScanTarget:"TAP TO<br>SCAN";
  $("marketScanState").textContent=marketScanActive?"SCANNING "+selectedMarketType.toUpperCase()+" · "+marketScanTicks.length+"/"+marketScanTarget+" LIVE TICKS":marketScanResultTicks.length?"SCAN COMPLETE · "+marketScanResultTicks.length+" TICKS":"SCAN NOT STARTED";
- $("marketScanHint").textContent=marketScanActive?"Collecting "+marketScanTarget+" new live ticks from "+(names[activeSymbol]||activeSymbol)+". It will stop automatically.":marketScanResultTicks.length?"Automatic scan complete. Tap SCAN to collect a fresh sample.":"Choose a contract above, then tap the circle to scan this exact market.";
+ $("scannerInlineStatus").textContent=marketScanActive?"SCANNING":marketScanResultTicks.length?"COMPLETE":"READY";
+ $("marketScanHint").textContent=marketScanActive?"Collecting "+marketScanTarget+" new live ticks from "+(names[activeSymbol]||activeSymbol)+". It will stop automatically.":marketScanResultTicks.length?"Scan complete. Candidate digit and sample details are shown below.":"Tap SCAN to collect 50 fresh live ticks for this selected market.";
  panel.hidden=!marketScanActive&&!marketScanResultTicks.length;
+ $("scannerDigitOutput").hidden=!marketScanResultTicks.length;
  if(!marketScanActive&&!marketScanResultTicks.length)return;
  const tickSample=marketScanActive?marketScanTicks:marketScanResultTicks,ds=tickSample.map(x=>x.d),n=ds.length,labels={even:"EVEN",odd:"ODD",over:"OVER 5",under:"UNDER 5",matches:"MATCHES",differs:"DIFFERS",rise:"RISE",fall:"FALL"};
  $("scanContractName").textContent=labels[selectedMarketType];$("scanLastDigit").textContent=n?String(ds[n-1]):"—";
@@ -327,7 +331,9 @@ function renderMarketScan(){
  const fullDigits=ticks.map(x=>x.d);
  for(let i=1;i<fullDigits.length;i++)if(fullDigits[i-1]===current){next[fullDigits[i]]++;transitions++;}
  const max=Math.max(...next),leader=next.indexOf(max);
- $("scanNextDigit").textContent=transitions?leader+" · "+(max/transitions*100).toFixed(1)+"%":"Need more history";
+ $("scanNextDigit").textContent=transitions?String(leader):"—";
+ $("scanCandidateDetail").textContent=transitions?"Digit "+leader+" appeared most often after digit "+current+" in "+transitions+" historical transitions ("+(max/transitions*100).toFixed(1)+"%). This is a historical candidate, not a reliable forecast.":"Not enough matching historical transitions after digit "+current+" to calculate a candidate.";
+ $("scanTransitionCount").textContent=String(transitions);
  $("scanNextDistribution").textContent=transitions?next.map((c,d)=>d+":"+c+" ("+(c/transitions*100).toFixed(1)+"%)").join("  ·  "):"No previous transitions after digit "+current+" yet.";
  $("scanNextNote").textContent=transitions+" historical transitions after current digit "+current+". The leading digit is historical frequency, not a forecast or certainty.";
  if(!marketScanActive){$("marketScanState").textContent="SCAN COMPLETE · "+n+" LIVE TICKS";$("marketScanHint").textContent="Scan stopped automatically. Review the observed result below, then tap SCAN for a new sample.";}
@@ -350,7 +356,7 @@ function updateSelectedMarket(){
  $("selectedMarketDetail").textContent=!total?"Waiting for enough live tick data.":detail+" · "+count+" of "+total+" observations in the selected sample. This is historical frequency, not a next-tick prediction.";
  renderMarketScan();
 }
-document.querySelectorAll(".market-pick").forEach(btn=>btn.addEventListener("click",()=>{selectedMarketType=btn.dataset.marketType;updateSelectedMarket();updateEstimator();requestLiveProposal();}));
+document.querySelectorAll(".market-pick").forEach(btn=>btn.addEventListener("click",()=>{selectedMarketType=btn.dataset.marketType;marketScanActive=false;marketScanTicks=[];marketScanResultTicks=[];updateSelectedMarket();updateEstimator();requestLiveProposal();}));
 $("marketScanButton").addEventListener("click",()=>{if(marketScanActive)return;marketScanTicks=[];marketScanResultTicks=[];marketScanActive=true;renderMarketScan();});
 
 function updateEstimator(){
