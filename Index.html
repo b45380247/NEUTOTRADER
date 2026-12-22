@@ -264,8 +264,6 @@ function renderDeepScanner(){
  $("deepDigitRows").innerHTML=counts.map((c,d)=>{const nextPct=totalTransitions?transitions[d]/totalTransitions*100:0;const recentPct=recent.length?recentCounts[d]/recent.length*100:0;return '<tr><td><b>'+d+'</b></td><td>'+c+'</td><td>'+recentPct.toFixed(1)+'%</td><td>'+gaps[d]+'</td><td>'+(totalTransitions?transitions[d]+' · '+nextPct.toFixed(1)+'%':'—')+'</td></tr>';}).join("");
 }
 
-}
-
 let selectedMarketType="even";
 
 function requestLiveProposal(){
