@@ -43,9 +43,9 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 .pick-result{border:1px solid var(--line);background:#0a1524;border-radius:11px;padding:13px;margin-top:8px}
 .pick-result strong{display:block;font-size:19px;margin:5px 0;color:var(--green)}
 .scan-launch{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:13px 0;padding:12px;border:1px solid var(--line);border-radius:13px;background:#081522}.scan-orb{width:104px;height:104px;flex:0 0 104px;border-radius:50%;border:3px solid var(--cyan);background:radial-gradient(circle at 35% 30%,#1b4860,#0b1c2b 68%);color:#e9f8ff;font-weight:900;font-size:13px;letter-spacing:.5px;box-shadow:0 0 0 5px #55d6e81a,0 0 22px #55d6e833;cursor:pointer}.scan-orb.active{border-color:var(--green);box-shadow:0 0 0 6px #4bd39a22,0 0 25px #4bd39a66;color:var(--green)}.scan-orb:disabled{opacity:.55}.scan-readout{flex:1;min-width:145px}.scan-readout b{display:block;font-size:15px;margin:4px 0;color:var(--green)}.scan-result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.scan-result>div{background:#0a1524;border:1px solid var(--line);border-radius:9px;padding:10px}.scan-result strong{display:block;font-size:18px;margin-top:4px;color:var(--cyan)}
-@media(max-width:380px){.market-picks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){.market-picks{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.market-pick{font-size:11px;padding:9px 2px}}
 
-.scanner-inline{margin:12px 12px 14px;padding:13px;border:1px solid #2b5260;border-radius:13px;background:linear-gradient(145deg,#0c2230,#091824)}.scanner-inline-controls{display:flex;align-items:center;gap:14px;margin-top:10px}.scanner-inline .scan-orb{width:88px;height:88px;flex-basis:88px}.scanner-digit-output{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px;border:1px solid #28634d;border-radius:12px;background:#102b25}.scanner-digit-big{display:grid;place-items:center;width:76px;height:76px;flex:0 0 76px;border-radius:18px;background:#123c2e;border:1px solid #398765;color:var(--green);font-size:48px;font-weight:900}.scanner-digit-output .small{flex:1}.scanner-inline .scan-result{margin-top:12px}.scanner-inline .scan-result strong{overflow-wrap:anywhere}@media(max-width:380px){.scanner-inline-controls{gap:10px}.scanner-inline .scan-orb{width:78px;height:78px;flex-basis:78px;font-size:11px}.scanner-digit-big{width:66px;height:66px;flex-basis:66px;font-size:42px}} 
+.scanner-inline{margin:12px 0 0;padding:13px;border:1px solid #2b5260;border-radius:13px;background:linear-gradient(145deg,#0c2230,#091824)}.scanner-inline-controls{display:flex;align-items:center;gap:14px;margin-top:10px}.scanner-inline .scan-orb{width:88px;height:88px;flex-basis:88px}.scanner-digit-output{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px;border:1px solid #28634d;border-radius:12px;background:#102b25}.scanner-digit-big{display:grid;place-items:center;width:76px;height:76px;flex:0 0 76px;border-radius:18px;background:#123c2e;border:1px solid #398765;color:var(--green);font-size:48px;font-weight:900}.scanner-digit-output .small{flex:1}.scanner-inline .scan-result{margin-top:12px}.scanner-inline .scan-result strong{overflow-wrap:anywhere}@media(max-width:380px){.scanner-inline-controls{gap:10px}.scanner-inline .scan-orb{width:78px;height:78px;flex-basis:78px;font-size:11px}.scanner-digit-big{width:66px;height:66px;flex-basis:66px;font-size:42px}} 
 .quote-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}.quote-row b{color:var(--green)}
 </style></head>
 <body>
@@ -64,8 +64,9 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
  <div class="last-digit-wrap"><div class="label">Last digit</div><div class="last-digit-big" id="heroLastDigit">—</div></div>
  <div class="tape-wrap"><div class="row"><div class="label">Live digit tape</div><span class="small">Most recent first</span></div><div class="digit-tape" id="heroDigitTape"></div></div>
  <div class="scanner-inline">
-  <div class="row"><div><div class="label">Selected contract scanner</div><div class="small">Scan this selected index and contract only</div></div><span class="pill" id="scannerInlineStatus">READY</span></div>
-  <div class="scanner-inline-controls"><button type="button" class="scan-orb" id="marketScanButton" aria-pressed="false">TAP TO<br>SCAN</button><div class="scan-readout"><div class="label">Scanner status</div><b id="marketScanState">SCAN NOT STARTED</b><div class="small" id="marketScanHint">Choose a contract below, then scan this market. The scan stops automatically after 50 fresh live ticks.</div></div></div>
+  <div class="row"><div><div class="label">MARKET DIGIT SCANNER</div><div class="small">Selected index and contract · one live scan box</div></div><span class="pill" id="scannerInlineStatus">READY</span></div>
+  <div class="market-picks" id="marketPicks"><button type="button" class="market-pick active" data-market-type="even">Even</button><button type="button" class="market-pick" data-market-type="odd">Odd</button><button type="button" class="market-pick" data-market-type="over">Over 5</button><button type="button" class="market-pick" data-market-type="under">Under 5</button><button type="button" class="market-pick" data-market-type="matches">Matches</button><button type="button" class="market-pick" data-market-type="differs">Differs</button><button type="button" class="market-pick" data-market-type="rise">Rise</button><button type="button" class="market-pick" data-market-type="fall">Fall</button></div>
+  <div class="scanner-inline-controls"><button type="button" class="scan-orb" id="marketScanButton" aria-pressed="false">TAP TO<br>SCAN</button><div class="scan-readout"><div class="label">Scanner status</div><b id="marketScanState">SCAN NOT STARTED</b><div class="small" id="marketScanHint">Choose a contract below, then scan this market. The scan stops automatically after 8 fresh live ticks.</div></div></div>
   <div class="scanner-digit-output" id="scannerDigitOutput" hidden><div class="label">Historical candidate digit · not guaranteed</div><div class="scanner-digit-big" id="scanNextDigit">—</div><div class="small" id="scanCandidateDetail">Waiting for completed scan.</div></div>
   <div class="scan-result" id="marketScanResult" hidden>
    <div><div class="label">Selected contract</div><strong id="scanContractName">—</strong></div>
@@ -292,7 +293,7 @@ function renderDeepScanner(){
 }
 
 let selectedMarketType="even";
-let marketScanActive=false,marketScanTicks=[],marketScanResultTicks=[],marketScanTarget=50;
+let marketScanActive=false,marketScanTicks=[],marketScanResultTicks=[],marketScanTarget=8;
 
 function requestLiveProposal(){
  if(!ws||ws.readyState!==WebSocket.OPEN)return;
@@ -312,7 +313,7 @@ function renderMarketScan(){
  button.innerHTML=marketScanActive?"SCANNING<br>"+marketScanTicks.length+"/"+marketScanTarget:"TAP TO<br>SCAN";
  $("marketScanState").textContent=marketScanActive?"SCANNING "+selectedMarketType.toUpperCase()+" · "+marketScanTicks.length+"/"+marketScanTarget+" LIVE TICKS":marketScanResultTicks.length?"SCAN COMPLETE · "+marketScanResultTicks.length+" TICKS":"SCAN NOT STARTED";
  $("scannerInlineStatus").textContent=marketScanActive?"SCANNING":marketScanResultTicks.length?"COMPLETE":"READY";
- $("marketScanHint").textContent=marketScanActive?"Collecting "+marketScanTarget+" new live ticks from "+(names[activeSymbol]||activeSymbol)+". It will stop automatically.":marketScanResultTicks.length?"Scan complete. Candidate digit and sample details are shown below.":"Tap SCAN to collect 50 fresh live ticks for this selected market.";
+ $("marketScanHint").textContent=marketScanActive?"Collecting "+marketScanTarget+" new live ticks from "+(names[activeSymbol]||activeSymbol)+". It will stop automatically.":marketScanResultTicks.length?"Scan complete. Candidate digit and sample details are shown below.":"Tap SCAN to collect 8 fresh live ticks for this selected market.";
  panel.hidden=!marketScanActive&&!marketScanResultTicks.length;
  $("scannerDigitOutput").hidden=!marketScanResultTicks.length;
  if(!marketScanActive&&!marketScanResultTicks.length)return;
@@ -327,7 +328,7 @@ function renderMarketScan(){
  else if(selectedMarketType==="matches"||selectedMarketType==="differs"){const target=$("targetDigit").value==="auto"?getAutoTarget():Number($("targetDigit").value);hits=sample.filter(d=>selectedMarketType==="matches"?d===target:d!==target).length;}
  else {den=Math.max(0,sample.length-1);for(let i=1;i<sample.length;i++)if(selectedMarketType==="rise"?tickSample[i]?.q>tickSample[i-1]?.q:tickSample[i]?.q<tickSample[i-1]?.q)hits++;}
  $("scanContractRate").textContent=den?((hits/den)*100).toFixed(1)+"% · "+hits+"/"+den:"COLLECTING";
- const current=ds[n-1],next=Array(10).fill(0);let transitions=0;
+ const current=(ticks.length?ticks[ticks.length-1].d:ds[n-1]),next=Array(10).fill(0);let transitions=0;
  const fullDigits=ticks.map(x=>x.d);
  for(let i=1;i<fullDigits.length;i++)if(fullDigits[i-1]===current){next[fullDigits[i]]++;transitions++;}
  const max=Math.max(...next),leader=next.indexOf(max);
@@ -393,7 +394,7 @@ function updateEstimator(){
  if(lower>0.5){$("edgeValue").textContent="POTENTIAL EDGE · REPEAT TEST";$("edgeNote").textContent="Selected market "+target.toUpperCase()+": "+(balanced*100).toFixed(1)+"% balanced accuracy; approximate 95% lower bound "+(lower*100).toFixed(1)+"%. This is one historical holdout, not a guarantee; repeat on fresh data before trusting it.";}
  else{$("edgeValue").textContent="NO VERIFIED EDGE";$("edgeNote").textContent="Selected market "+target.toUpperCase()+": "+(balanced*100).toFixed(1)+"% balanced accuracy; approximate 95% lower bound "+(lower*100).toFixed(1)+"%. The test does not establish an advantage over a 50% balanced baseline.";}
 }
-function setRefreshTimer(){if(refreshTimer)clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(ticks.length){render();$("tapeStatus").textContent="LIVE TICKS · UPDATED EVERY "+$("refreshInterval").value+"s";}},Number($("refreshInterval").value)*1000);}
+function setRefreshTimer(){if(refreshTimer)clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(ticks.length){render();$("tapeStatus").textContent="LIVE TICKS · UPDATED EVERY "+$("refreshInterval").value+"s";}},10000);}
 $("market").addEventListener("change",e=>connect(e.target.value));$("window").addEventListener("change",()=>render());$("targetDigit").addEventListener("change",()=>{render();requestLiveProposal();});$("quoteCurrency").addEventListener("change",e=>{quoteCurrency=e.target.value;requestLiveProposal();});$("refreshInterval").addEventListener("change",setRefreshTimer);
 window.addEventListener("online",()=>{if(!ws||ws.readyState!==WebSocket.OPEN)connect($("market").value)});window.addEventListener("offline",()=>status("OFFLINE"));
 window.addEventListener("pagehide",()=>{manualClose=true;if(reconnectTimer)clearTimeout(reconnectTimer);if(refreshTimer)clearInterval(refreshTimer);if(ws)ws.close();});
