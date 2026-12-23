@@ -114,7 +114,7 @@ const $=id=>document.getElementById(id);
 const names={R_10:"Volatility 10 Index","1HZ10V":"Volatility 10 (1s)",R_25:"Volatility 25 Index","1HZ25V":"Volatility 25 (1s)",R_50:"Volatility 50 Index","1HZ50V":"Volatility 50 (1s)",R_75:"Volatility 75 Index","1HZ75V":"Volatility 75 (1s)",R_100:"Volatility 100 Index","1HZ100V":"Volatility 100 (1s)"};
 // Deriv documents this public endpoint for unauthenticated live market data.
 const endpoint="wss://api.derivws.com/trading/v1/options/ws/public";
-let ws=null,ticks=[],total=0,marketHistory={},reconnectTimer=null,noTickTimer=null,connectTimer=null,retry=0,activeSymbol="",pipSizes={},manualClose=false,connectionId=0,refreshTimer=null,proposalReq=100,quoteCurrency="USD",refreshCountdownTimer=null,refreshRemaining=10;
+let ws=null,ticks=[],total=0,marketHistory={},reconnectTimer=null,noTickTimer=null,connectTimer=null,pingTimer=null,pingCheckTimer=null,retry=0,activeSymbol="",pipSizes={},manualClose=false,connectionId=0,refreshTimer=null,proposalReq=100,quoteCurrency="USD",refreshCountdownTimer=null,refreshRemaining=10;
 function status(s,good=false){$("connText").textContent=s;$("conn").style.color=good?"var(--green)":"var(--amber)";}
 function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o));}
 function scheduleReconnect(){if(manualClose||!navigator.onLine||reconnectTimer)return;if(retry>=3){status("CONNECTION FAILED · RETRY MANUALLY",false);$("marketState").textContent+=" Automatic retries paused after 3 failed attempts so the actual Deriv error stays visible. Check network access to api.derivws.com, then change market or refresh to try again.";$("tapeStatus").textContent="CONNECTION FAILED · MANUAL RETRY";return;}const delay=Math.min(15000,1500*Math.pow(2,retry++));status("RETRYING IN "+Math.ceil(delay/1000)+"s");reconnectTimer=setTimeout(()=>{reconnectTimer=null;connect(activeSymbol||$("market").value)},delay);}
@@ -123,21 +123,26 @@ function resetView(symbol){activeSymbol=symbol;marketScanActive=false;marketAuto
 function connect(symbol){
  if(!symbol)return;manualClose=false;resetView(symbol);if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
  const myId=++connectionId;
- if(connectTimer){clearTimeout(connectTimer);connectTimer=null;}if(noTickTimer){clearTimeout(noTickTimer);noTickTimer=null;}
+ if(connectTimer){clearTimeout(connectTimer);connectTimer=null;}if(noTickTimer){clearTimeout(noTickTimer);noTickTimer=null;}if(pingTimer){clearInterval(pingTimer);pingTimer=null;}if(pingCheckTimer){clearTimeout(pingCheckTimer);pingCheckTimer=null;}
  if(ws){try{ws.onclose=null;ws.close()}catch(e){}}
  status("CONNECTING TO DERIV");
  try{ws=new WebSocket(endpoint)}catch(e){status("CONNECTION ERROR");$("marketState").textContent="Could not create WebSocket";scheduleReconnect();return;}
  const socket=ws;
  connectTimer=setTimeout(()=>{if(myId!==connectionId||socket.readyState===WebSocket.OPEN)return;status("DERIV SERVER NOT RESPONDING · RETRYING",false);$("marketState").textContent="The WebSocket handshake did not finish within 12 seconds. Check your internet connection or try again; no live tick has been confirmed.";try{socket.close()}catch(e){}scheduleReconnect();},12000);
- socket.onopen=()=>{if(myId!==connectionId)return;if(connectTimer){clearTimeout(connectTimer);connectTimer=null;}retry=0;status("SERVER REACHED · WAITING FOR LIVE TICK",false);$("marketState").textContent="WAITING FOR FIRST LIVE TICK";$("tapeStatus").textContent="SUBSCRIBING TO "+symbol;
-   // Subscribe to live ticks and load a real historical sample for this exact market.
+ socket.onopen=()=>{if(myId!==connectionId)return;if(connectTimer){clearTimeout(connectTimer);connectTimer=null;}retry=0;status("SERVER REACHED · CHECKING DERIV FEED",false);$("marketState").textContent="WEBSOCKET OPEN · CHECKING SERVER RESPONSE";$("tapeStatus").textContent="REQUESTING MARKET LIST, LIVE TICKS AND HISTORY";
+   // Follow Deriv's documented public-feed request order.
+   socket.send(JSON.stringify({active_symbols:"brief",req_id:1}));
    socket.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:2}));
    socket.send(JSON.stringify({ticks_history:symbol,count:5000,end:"latest",style:"ticks",req_id:3}));
-   socket.send(JSON.stringify({active_symbols:"brief",req_id:1}));
-   noTickTimer=setTimeout(()=>{if(myId!==connectionId||ticks.some(x=>x.live))return;status("NO LIVE TICK · RETRYING",false);$("marketState").textContent="No live tick received for "+symbol+" after 15 seconds. Check the persistent feed status here; the socket opening alone is not a live connection.";$("tapeStatus").textContent="LIVE STREAM NOT CONFIRMED";scheduleReconnect();},15000);
+   // Confirm that the server can answer independently of the tick subscription.
+   socket.send(JSON.stringify({ping:1,req_id:4}));
+   if(pingTimer)clearInterval(pingTimer);
+   pingTimer=setInterval(()=>{if(myId===connectionId&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({ping:1,req_id:4}));},30000);
+   noTickTimer=setTimeout(()=>{if(myId!==connectionId||ticks.some(x=>x.live))return;status("SERVER REACHED · NO LIVE TICKS",false);$("marketState").textContent="Deriv WebSocket opened, but no live tick arrived for "+symbol+". Check the feed response status below; account authorization does not control this public stream.";$("tapeStatus").textContent="NO LIVE TICK · WAITING FOR DERIV RESPONSE";scheduleReconnect();},15000);
    setTimeout(()=>{if(myId===connectionId)requestLiveProposal()},250);
  };
  socket.onmessage=(ev)=>{if(myId!==connectionId)return;let m;try{m=JSON.parse(ev.data)}catch(e){return;}
+   if(m.msg_type==="ping"||m.ping!==undefined){if(pingCheckTimer){clearTimeout(pingCheckTimer);pingCheckTimer=null;}if(!ticks.some(x=>x.live)){status("DERIV SERVER RESPONDING · WAITING FOR TICK",false);$("marketState").textContent="Ping confirmed: Deriv server is responding. Waiting for a live tick for "+symbol+".";$("tapeStatus").textContent="SERVER PING OK · TICK SUBSCRIPTION PENDING";}return;}
    if(m.error){const msg=(m.error.code?m.error.code+": ":"")+(m.error.message||"Deriv API error");const req=m.req_id??m.echo_req?.req_id??"unknown";if(m.echo_req&&m.echo_req.proposal){$("payoutState").textContent="QUOTE UNAVAILABLE";$("quoteDetail").textContent=msg+" · Check the selected market and quote currency.";return;}status("DERIV FEED ERROR · REQUEST "+req,false);$("marketState").textContent="Deriv rejected request "+req+": "+msg+" Selected market: "+symbol+". This error will remain visible until a valid live tick arrives."; $("tapeStatus").textContent="DERIV REQUEST REJECTED · "+req;return;}
    if(m.msg_type==="proposal"&&m.proposal){const p=m.proposal;const currency=quoteCurrency;$("payoutState").textContent="LIVE QUOTE RECEIVED";$("quotePayout").textContent=Number(p.payout).toFixed(2)+" "+currency;$("quoteProfit").textContent=(Number(p.payout)-Number(p.ask_price)).toFixed(2)+" "+currency;$("quoteStake").textContent=Number(p.ask_price).toFixed(2)+" "+currency;$("quoteDetail").textContent=(p.longcode||"Deriv price proposal received.")+" · Quote only; no trade placed.";return;}
    if(m.msg_type==="active_symbols"||m.active_symbols){const list=m.active_symbols||m.data?.active_symbols||[];
@@ -170,7 +175,7 @@ function connect(symbol){
    if(m.msg_type==="subscription"||m.subscription){$("tapeStatus").textContent="SUBSCRIPTION ACTIVE";}
  };
  socket.onerror=()=>{if(myId!==connectionId)return;status("DERIV CONNECTION ERROR · RETRYING",false);$("marketState").textContent="The browser could not establish a WebSocket connection to Deriv. Check network restrictions or try another connection.";try{socket.close()}catch(e){}scheduleReconnect();};
- socket.onclose=(event)=>{if(myId!==connectionId)return;if(connectTimer){clearTimeout(connectTimer);connectTimer=null;}if(noTickTimer){clearTimeout(noTickTimer);noTickTimer=null;}if(!manualClose){const reason=event&&event.reason?String(event.reason):"No reason supplied by server";const detail="WebSocket closed before live ticks. Close code: "+(event&&event.code!==undefined?event.code:"unknown")+". "+reason;status("FEED CLOSED · "+(event&&event.code!==undefined?event.code:"UNKNOWN"),false);$("marketState").textContent=detail;$("tapeStatus").textContent="FEED CLOSED · "+(event&&event.code!==undefined?event.code:"UNKNOWN");scheduleReconnect();}};
+ socket.onclose=(event)=>{if(myId!==connectionId)return;if(connectTimer){clearTimeout(connectTimer);connectTimer=null;}if(noTickTimer){clearTimeout(noTickTimer);noTickTimer=null;}if(pingTimer){clearInterval(pingTimer);pingTimer=null;}if(pingCheckTimer){clearTimeout(pingCheckTimer);pingCheckTimer=null;}if(!manualClose){const reason=event&&event.reason?String(event.reason):"No reason supplied by server";const detail="WebSocket closed before live ticks. Close code: "+(event&&event.code!==undefined?event.code:"unknown")+". "+reason;status("FEED CLOSED · "+(event&&event.code!==undefined?event.code:"UNKNOWN"),false);$("marketState").textContent=detail;$("tapeStatus").textContent="FEED CLOSED · "+(event&&event.code!==undefined?event.code:"UNKNOWN");scheduleReconnect();}};
 }
 let accountSocket=null,accountList=[],accountListLoaded=false,sessionToken="";
 function apiMessage(body,status){const e=body?.errors?.[0];if(status===403)return "Deriv denied this token’s permission. The current Options account and OTP endpoints require Trade access; a separate Read permission is not used by this API flow. Check that Trade is enabled for this token.";return e?.message||body?.error||body?.message||("Deriv request failed ("+status+")");}
