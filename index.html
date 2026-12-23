@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#08111f"><title>NEUTOTRADER — Market Analysis</title>
+<link rel="manifest" href="/manifest.json">
 <style>
 :root{--bg:#08111f;--panel:#111e30;--panel2:#0d1929;--line:#24364d;--txt:#edf4ff;--muted:#9db0c8;--cyan:#55d6e8;--green:#4bd39a;--red:#ff7585;--amber:#f6c76a}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#0b1728,#07101c 55%);color:var(--txt);font:14px system-ui,Arial,sans-serif}
@@ -263,24 +264,8 @@ function render(q,d){
 
 function renderDeepScanner(){ /* Detailed scanner is consolidated into the single live scanner panel above. */ }
 
-function updateSelectedMarket(){
- const labels={even:"EVEN",odd:"ODD",over:"OVER 5",under:"UNDER 5",matches:"MATCHES",differs:"DIFFERS",rise:"RISE",fall:"FALL"};
- function updateSelectedMarket(){renderMarketScan();}
-document.querySelectorAll(".market-pick").forEach(btn=>btn.classList.toggle("active",btn.dataset.marketType===selectedMarketType));
- $("selectedMarketType").textContent=labels[selectedMarketType];
- const n=Math.min(Number($("window").value),ticks.length),sample=ticks.slice(-n),ds=sample.map(x=>x.d);
- const counts=Array(10).fill(0);ds.forEach(x=>counts[x]++);
- const even=ds.filter(x=>x%2===0).length,odd=ds.length-even,under=ds.filter(x=>x<5).length,over=ds.length-under;
- const chosen=$("targetDigit").value==="auto"?counts.indexOf(Math.max(0,...counts)):Number($("targetDigit").value);
- const matches=counts[chosen],differs=n-matches;
- let rises=0,falls=0;for(let i=1;i<sample.length;i++){if(sample[i].q>sample[i-1].q)rises++;else if(sample[i].q<sample[i-1].q)falls++;}
- const trans=Math.max(0,sample.length-1);
- const values={even:[even,n,"Even digits"],odd:[odd,n,"Odd digits"],over:[over,n,"Digits 5–9"],under:[under,n,"Digits 0–4"],matches:[matches,n,"Target digit "+chosen],differs:[differs,n,"Any digit except "+chosen],rise:[rises,trans,"Quote increases between ticks"],fall:[falls,trans,"Quote decreases between ticks"]};
- const [count,total,detail]=values[selectedMarketType];
- $("selectedMarketPrediction").textContent=!total?"Collecting live ticks":labels[selectedMarketType]+" · "+fmt(pct(count,total))+" observed";
- $("selectedMarketDetail").textContent=!total?"Waiting for enough live tick data.":detail+" · "+count+" of "+total+" observations in the selected sample. This is historical frequency, not a next-tick prediction.";
- renderMarketScan();
-}
+function updateSelectedMarket(){renderMarketScan();}
+
 document.querySelectorAll(".market-pick").forEach(btn=>btn.addEventListener("click",()=>{selectedMarketType=btn.dataset.marketType;marketScanActive=false;marketAutoRefresh=false;marketScanTicks=[];marketScanResultTicks=[];updateSelectedMarket();updateEstimator();requestLiveProposal();}));
 $("marketScanButton").addEventListener("click",()=>{if(marketScanActive)return;if(!ws||ws.readyState!==WebSocket.OPEN){$("marketScanState").textContent="WAITING FOR LIVE CONNECTION";$("marketScanHint").textContent="The scanner needs a live Deriv tick stream. Wait for CONNECTED · LIVE TICKS, then tap Scan.";return;}if(marketScanTimeout)clearTimeout(marketScanTimeout);marketScanTicks=[];marketScanResultTicks=[];marketAutoRefresh=true;marketScanActive=true;renderMarketScan();marketScanTimeout=setTimeout(()=>{if(marketScanActive){marketScanActive=false;marketScanResultTicks=marketScanTicks.slice();$("marketScanState").textContent="SCAN PAUSED · FEED TOO SLOW";$("marketScanHint").textContent="Only "+marketScanTicks.length+" fresh ticks arrived. Check the live feed and tap Scan again.";renderMarketScan();}},30000);});
 
@@ -323,5 +308,6 @@ $("market").addEventListener("change",e=>connect(e.target.value));$("window").ad
 window.addEventListener("online",()=>{if(!ws||ws.readyState!==WebSocket.OPEN)connect($("market").value)});window.addEventListener("offline",()=>status("OFFLINE"));
 window.addEventListener("pagehide",()=>{manualClose=true;if(reconnectTimer)clearTimeout(reconnectTimer);if(refreshTimer)clearInterval(refreshTimer);if(ws)ws.close();});
 setRefreshTimer();connect($("market").value);
+if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));}
 })();
 </script></body></html>
