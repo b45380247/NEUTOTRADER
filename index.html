@@ -118,7 +118,7 @@ let ws=null,ticks=[],total=0,marketHistory={},reconnectTimer=null,noTickTimer=nu
 function status(s,good=false){$("connText").textContent=s;$("conn").style.color=good?"var(--green)":"var(--amber)";}
 function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o));}
 function scheduleReconnect(){if(manualClose||!navigator.onLine||reconnectTimer)return;if(retry>=3){status("CONNECTION FAILED · RETRY MANUALLY",false);$("marketState").textContent+=" Automatic retries paused after 3 failed attempts so the actual Deriv error stays visible. Check network access to api.derivws.com, then change market or refresh to try again.";$("tapeStatus").textContent="CONNECTION FAILED · MANUAL RETRY";return;}const delay=Math.min(15000,1500*Math.pow(2,retry++));status("RETRYING IN "+Math.ceil(delay/1000)+"s");reconnectTimer=setTimeout(()=>{reconnectTimer=null;connect(activeSymbol||$("market").value)},delay);}
-function digitOf(quote,pip){const places=Number.isFinite(Number(pip))?Math.max(0,Math.min(8,Number(pip))):2;const s=Number(quote).toFixed(places);const m=s.match(/(\d)$/);return m?Number(m[1]):null;}
+function pipPlaces(value){const n=Number(value);if(!Number.isFinite(n))return 2;if(n>0&&n<1){const text=String(n);return Math.max(0,Math.min(8,(text.split(".")[1]||"").replace(/0+$/,"").length));}return Math.max(0,Math.min(8,Math.trunc(n)));}function digitOf(quote,pip){const places=pipPlaces(pip);const s=Number(quote).toFixed(places);const m=s.match(/(\d)$/);return m?Number(m[1]):null;}
 function resetView(symbol){activeSymbol=symbol;marketScanActive=false;marketAutoRefresh=false;if(marketScanTimeout){clearTimeout(marketScanTimeout);marketScanTimeout=null;}marketScanTicks=[];marketScanResultTicks=[];ticks=(marketHistory[symbol]||[]).slice(-5000);total=ticks.length;$("payoutState").textContent="WAITING FOR LIVE QUOTE";$("quotePayout").textContent="—";$("quoteProfit").textContent="—";$("quoteDetail").textContent="Select a market type to request a fresh quote.";$("marketName").textContent=names[symbol]||symbol;$("marketState").textContent="WAITING FOR TICKS";$("tickCount").textContent="0";$("spotValue").textContent="—";$("heroLastDigit").textContent="—";$("lastUpdate").textContent="—";$("tapeStatus").textContent="LIVE FEED PENDING";render();}
 function connect(symbol){
  if(!symbol)return;manualClose=false;resetView(symbol);if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}
@@ -143,19 +143,36 @@ function connect(symbol){
    if(m.msg_type==="ping"||m.ping!==undefined){if(pingCheckTimer){clearTimeout(pingCheckTimer);pingCheckTimer=null;}if(!ticks.some(x=>x.live)){status("DERIV SERVER RESPONDING · WAITING FOR TICK",false);$("marketState").textContent="Ping confirmed: Deriv server is responding. Waiting for a live tick for "+symbol+".";$("tapeStatus").textContent="SERVER PING OK · TICK SUBSCRIPTION PENDING";}return;}
    if(m.error){const msg=(m.error.code?m.error.code+": ":"")+(m.error.message||"Deriv API error");const req=m.req_id??m.echo_req?.req_id??"unknown";if(m.echo_req&&m.echo_req.proposal){$("payoutState").textContent="QUOTE UNAVAILABLE";$("quoteDetail").textContent=msg+" · Check the selected market and quote currency.";return;}status("DERIV FEED ERROR · REQUEST "+req,false);$("marketState").textContent="Deriv rejected request "+req+": "+msg+" Selected market: "+symbol+". This error will remain visible until a valid live tick arrives."; $("tapeStatus").textContent="DERIV REQUEST REJECTED · "+req;return;}
    if(m.msg_type==="proposal"&&m.proposal){const p=m.proposal;const currency=quoteCurrency;$("payoutState").textContent="LIVE QUOTE RECEIVED";$("quotePayout").textContent=Number(p.payout).toFixed(2)+" "+currency;$("quoteProfit").textContent=(Number(p.payout)-Number(p.ask_price)).toFixed(2)+" "+currency;$("quoteStake").textContent=Number(p.ask_price).toFixed(2)+" "+currency;$("quoteDetail").textContent=(p.longcode||"Deriv price proposal received.")+" · Quote only; no trade placed.";return;}
-   if(m.msg_type==="active_symbols"||m.active_symbols){const list=m.active_symbols||m.data?.active_symbols||[];
-     const sel=$("market"),current=sel.value;
-     const markets=list.filter(item=>item?.symbol&&/volatility/i.test(item.display_name||item.market_display_name||""));
-     if(markets.length){const sorted=markets.sort((a,b)=>(a.display_name||a.symbol).localeCompare(b.display_name||b.symbol,undefined,{numeric:true}));sel.innerHTML=sorted.map(item=>{const label=item.display_name||item.market_display_name||item.symbol;names[item.symbol]=label;if(item.pip!==undefined)pipSizes[item.symbol]=Number(item.pip);return '<option value="'+item.symbol.replace(/"/g,"&quot;")+'">'+label+'</option>';}).join("");if(sorted.some(x=>x.symbol===current))sel.value=current;else if(!names[sel.value])sel.value=sorted[0].symbol;}
-     for(const item of list){if(item?.symbol&&item?.pip!==undefined)pipSizes[item.symbol]=Number(item.pip);}
-     const selected=list.find(item=>item?.symbol===symbol);
-     if(selected&&!tickRequestSent){tickRequestSent=true;socket.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:2}));socket.send(JSON.stringify({ticks_history:symbol,count:5000,end:"latest",style:"ticks",req_id:3}));$("marketState").textContent="MARKET CONFIRMED · REQUESTING LIVE TICK STREAM FOR "+symbol;$("tapeStatus").textContent="SYMBOL CONFIRMED · SUBSCRIBING TO LIVE TICKS";}
-     else if(!selected){$("marketState").textContent="SELECTED SYMBOL NOT RETURNED BY DERIV · "+symbol;$("tapeStatus").textContent="MARKET SYMBOL NOT CONFIRMED";status("MARKET SYMBOL NOT CONFIRMED",false);}
-     return;}
+   if(m.msg_type==="active_symbols"||m.active_symbols){
+     const list=m.active_symbols||m.data?.active_symbols||[];
+     const symbolOf=item=>item?.underlying_symbol||item?.symbol||"";
+     const nameOf=item=>item?.underlying_symbol_name||item?.display_name||item?.market_display_name||symbolOf(item);
+     const markets=list.filter(item=>symbolOf(item)&&(/volatility/i.test(nameOf(item))||/^1HZ(10|25|50|75|100)V$/.test(symbolOf(item))||/^R_(10|25|50|75|100)$/.test(symbolOf(item))));
+     if(markets.length){
+       const sorted=markets.sort((a,b)=>nameOf(a).localeCompare(nameOf(b),undefined,{numeric:true}));
+       sel.innerHTML=sorted.map(item=>{const code=symbolOf(item),label=nameOf(item);names[code]=label;const pip=item.pip_size??item.pip;if(pip!==undefined)pipSizes[code]=pip;return '<option value="'+code.replace(/"/g,"&quot;")+'">'+label.replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</option>';}).join("");
+       if(sorted.some(x=>symbolOf(x)===current))sel.value=current;
+       else if(!sorted.some(x=>symbolOf(x)===symbol))sel.value=sorted[0]&&symbolOf(sorted[0]);
+     }
+     for(const item of list){const code=symbolOf(item),pip=item?.pip_size??item?.pip;if(code&&pip!==undefined)pipSizes[code]=pip;}
+     const selected=list.find(item=>symbolOf(item)===symbol);
+     if(selected&&!tickRequestSent){
+       tickRequestSent=true;
+       socket.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:2}));
+       socket.send(JSON.stringify({ticks_history:symbol,count:5000,end:"latest",style:"ticks",req_id:3}));
+       $("marketState").textContent="MARKET CONFIRMED · REQUESTING LIVE TICK STREAM FOR "+symbol;
+       $("tapeStatus").textContent="SYMBOL CONFIRMED · SUBSCRIBING TO LIVE TICKS";
+     }else if(!selected){
+       $("marketState").textContent="DERIV DID NOT RETURN SELECTED SYMBOL · "+symbol+" · RECEIVED "+list.length+" SYMBOLS";
+       $("tapeStatus").textContent="SELECTED MARKET NOT FOUND IN DERIV RESPONSE";
+       status("SELECTED MARKET NOT AVAILABLE",false);
+     }
+     return;
+   }
    // Populate the scanner from Deriv history while the live subscription starts.
    const h=m.history||m.data?.history;
    if(h&&Array.isArray(h.prices)&&Array.isArray(h.times)){
-     const precision=m.pip_size??pipSizes[symbol]??2;
+     const precision=pipPlaces(m.pip_size??pipSizes[symbol]??2);
      const historic=h.prices.map((price,i)=>{const q=Number(price),time=Number(h.times[i])*1000,d=digitOf(q,precision);return Number.isFinite(q)&&Number.isFinite(time)&&d!==null?{q,d,time,live:false}:null;}).filter(Boolean);
      const merged=new Map();[...historic,...ticks].forEach(x=>merged.set(String(x.time)+"|"+String(x.q),x));
      ticks=[...merged.values()].sort((a,b)=>a.time-b.time).slice(-5000);total=ticks.length;marketHistory[symbol]=ticks.slice();
@@ -165,7 +182,7 @@ function connect(symbol){
    // Deriv tick stream responses use msg_type:'tick' and tick:{quote,symbol,pip_size,...}.
    const t=(m.msg_type==="tick"?m.tick:null)||m.tick||m.data?.tick;
    if(t&&t.quote!==undefined){if(t.symbol&&t.symbol!==symbol)return;const q=Number(t.quote);if(!Number.isFinite(q))return;
-     const precision=t.pip_size??pipSizes[symbol]??pipSizes[t.symbol]??2;const d=digitOf(q,precision);if(d===null)return;
+     const precision=pipPlaces(t.pip_size??pipSizes[symbol]??pipSizes[t.symbol]??2);const d=digitOf(q,precision);if(d===null)return;
      if(noTickTimer){clearTimeout(noTickTimer);noTickTimer=null;}
      const liveTick={q,d,time:Date.now(),live:true};ticks.push(liveTick);total++;if(ticks.length>5000)ticks.shift();marketHistory[symbol]=ticks.slice(-5000);
      if(marketScanActive&&symbol===activeSymbol){marketScanTicks.push(liveTick);if(marketScanTicks.length>=marketScanTarget){marketScanResultTicks=marketScanTicks.slice(0,marketScanTarget);marketScanActive=false;if(marketScanTimeout){clearTimeout(marketScanTimeout);marketScanTimeout=null;}}}
