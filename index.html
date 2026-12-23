@@ -127,13 +127,11 @@ function connect(symbol){
  if(ws){try{ws.onclose=null;ws.close()}catch(e){}}
  status("CONNECTING TO DERIV");
  try{ws=new WebSocket(endpoint)}catch(e){status("CONNECTION ERROR");$("marketState").textContent="Could not create WebSocket";scheduleReconnect();return;}
- const socket=ws;
+ const socket=ws;let tickRequestSent=false;
  connectTimer=setTimeout(()=>{if(myId!==connectionId||socket.readyState===WebSocket.OPEN)return;status("DERIV SERVER NOT RESPONDING · RETRYING",false);$("marketState").textContent="The WebSocket handshake did not finish within 12 seconds. Check your internet connection or try again; no live tick has been confirmed.";try{socket.close()}catch(e){}scheduleReconnect();},12000);
  socket.onopen=()=>{if(myId!==connectionId)return;if(connectTimer){clearTimeout(connectTimer);connectTimer=null;}retry=0;status("SERVER REACHED · CHECKING DERIV FEED",false);$("marketState").textContent="WEBSOCKET OPEN · CHECKING SERVER RESPONSE";$("tapeStatus").textContent="REQUESTING MARKET LIST, LIVE TICKS AND HISTORY";
    // Follow Deriv's documented public-feed request order.
    socket.send(JSON.stringify({active_symbols:"brief",req_id:1}));
-   socket.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:2}));
-   socket.send(JSON.stringify({ticks_history:symbol,count:5000,end:"latest",style:"ticks",req_id:3}));
    // Confirm that the server can answer independently of the tick subscription.
    socket.send(JSON.stringify({ping:1,req_id:4}));
    if(pingTimer)clearInterval(pingTimer);
@@ -149,7 +147,11 @@ function connect(symbol){
      const sel=$("market"),current=sel.value;
      const markets=list.filter(item=>item?.symbol&&/volatility/i.test(item.display_name||item.market_display_name||""));
      if(markets.length){const sorted=markets.sort((a,b)=>(a.display_name||a.symbol).localeCompare(b.display_name||b.symbol,undefined,{numeric:true}));sel.innerHTML=sorted.map(item=>{const label=item.display_name||item.market_display_name||item.symbol;names[item.symbol]=label;if(item.pip!==undefined)pipSizes[item.symbol]=Number(item.pip);return '<option value="'+item.symbol.replace(/"/g,"&quot;")+'">'+label+'</option>';}).join("");if(sorted.some(x=>x.symbol===current))sel.value=current;else if(!names[sel.value])sel.value=sorted[0].symbol;}
-     for(const item of list){if(item?.symbol&&item?.pip!==undefined)pipSizes[item.symbol]=Number(item.pip);}return;}
+     for(const item of list){if(item?.symbol&&item?.pip!==undefined)pipSizes[item.symbol]=Number(item.pip);}
+     const selected=list.find(item=>item?.symbol===symbol);
+     if(selected&&!tickRequestSent){tickRequestSent=true;socket.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:2}));socket.send(JSON.stringify({ticks_history:symbol,count:5000,end:"latest",style:"ticks",req_id:3}));$("marketState").textContent="MARKET CONFIRMED · REQUESTING LIVE TICK STREAM FOR "+symbol;$("tapeStatus").textContent="SYMBOL CONFIRMED · SUBSCRIBING TO LIVE TICKS";}
+     else if(!selected){$("marketState").textContent="SELECTED SYMBOL NOT RETURNED BY DERIV · "+symbol;$("tapeStatus").textContent="MARKET SYMBOL NOT CONFIRMED";status("MARKET SYMBOL NOT CONFIRMED",false);}
+     return;}
    // Populate the scanner from Deriv history while the live subscription starts.
    const h=m.history||m.data?.history;
    if(h&&Array.isArray(h.prices)&&Array.isArray(h.times)){
