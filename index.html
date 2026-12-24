@@ -151,34 +151,18 @@ function connect(symbol){
    if(m.msg_type==="ping"||m.ping!==undefined){if(pingCheckTimer){clearTimeout(pingCheckTimer);pingCheckTimer=null;}if(!ticks.some(x=>x.live)){status("DERIV SERVER RESPONDING · WAITING FOR TICK",false);$("marketState").textContent="Ping confirmed: Deriv server is responding. Waiting for a live tick for "+symbol+".";$("tapeStatus").textContent="SERVER PING OK · TICK SUBSCRIPTION PENDING";}return;}
    if(m.error){const msg=(m.error.code?m.error.code+": ":"")+(m.error.message||"Deriv API error");const req=m.req_id??m.echo_req?.req_id??"unknown";if(m.echo_req&&m.echo_req.proposal){$("payoutState").textContent="QUOTE UNAVAILABLE";$("quoteDetail").textContent=msg+" · Check the selected market and quote currency.";return;}status("DERIV FEED ERROR · REQUEST "+req,false);$("marketState").textContent="Deriv rejected request "+req+": "+msg+" Selected market: "+symbol+". This error will remain visible until a valid live tick arrives."; $("tapeStatus").textContent="DERIV REQUEST REJECTED · "+req;return;}
    if(m.msg_type==="proposal"&&m.proposal){const p=m.proposal;const currency=quoteCurrency;$("payoutState").textContent="LIVE QUOTE RECEIVED";$("quotePayout").textContent=Number(p.payout).toFixed(2)+" "+currency;$("quoteProfit").textContent=(Number(p.payout)-Number(p.ask_price)).toFixed(2)+" "+currency;$("quoteStake").textContent=Number(p.ask_price).toFixed(2)+" "+currency;$("quoteDetail").textContent=(p.longcode||"Deriv price proposal received.")+" · Quote only; no trade placed.";return;}
-   if(m.msg_type==="active_symbols"||m.active_symbols){
-     const list=m.active_symbols||m.data?.active_symbols||[];
-     const sel=$("market"),current=sel.value;
-     const symbolOf=item=>item?.underlying_symbol||item?.symbol||"";
-     const nameOf=item=>item?.underlying_symbol_name||item?.display_name||item?.market_display_name||symbolOf(item);
-     const markets=list.filter(item=>symbolOf(item)&&(/volatility/i.test(nameOf(item))||/^1HZ(10|25|50|75|100)V$/.test(symbolOf(item))||/^R_(10|25|50|75|100)$/.test(symbolOf(item))));
-     if(markets.length){
-       const sorted=markets.sort((a,b)=>nameOf(a).localeCompare(nameOf(b),undefined,{numeric:true}));
-       sel.innerHTML=sorted.map(item=>{const code=symbolOf(item),label=nameOf(item);names[code]=label;const pip=item.pip_size??item.pip;if(pip!==undefined)pipSizes[code]=pip;return '<option value="'+code.replace(/"/g,"&quot;")+'">'+label.replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</option>';}).join("");
-       if(sorted.some(x=>symbolOf(x)===current))sel.value=current;
-       else if(!sorted.some(x=>symbolOf(x)===symbol))sel.value=sorted[0]&&symbolOf(sorted[0]);
-     }
-     for(const item of list){const code=symbolOf(item),pip=item?.pip_size??item?.pip;if(code&&pip!==undefined)pipSizes[code]=pip;}
-     const selected=list.find(item=>symbolOf(item)===symbol);
-     if(selected&&!tickRequestSent){
-       tickRequestSent=true;
-       socket.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:2}));
-       socket.send(JSON.stringify({ticks_history:symbol,count:5000,end:"latest",style:"ticks",req_id:3}));
-       $("marketState").textContent="MARKET CONFIRMED · REQUESTING LIVE TICK STREAM FOR "+symbol;
-       $("tapeStatus").textContent="SYMBOL CONFIRMED · SUBSCRIBING TO LIVE TICKS";
-     }else if(!selected){
-       $("marketState").textContent="DERIV DID NOT RETURN SELECTED SYMBOL · "+symbol+" · RECEIVED "+list.length+" SYMBOLS";
-       $("tapeStatus").textContent="SELECTED MARKET NOT FOUND IN DERIV RESPONSE";
-       status("SELECTED MARKET NOT AVAILABLE",false);
-     }
-     return;
-   }
-   // Populate the scanner from Deriv history while the live subscription starts.
+    if(m.msg_type==="active_symbols"||m.active_symbols){
+      // The selected-market tick subscription is already sent immediately on socket open.
+      // Do not wait for this optional symbol-list response or send a second subscription.
+      const list=m.active_symbols||m.data?.active_symbols||[];
+      for(const item of list){
+        const code=item?.underlying_symbol||item?.symbol||"";
+        const pip=item?.pip_size??item?.pip;
+        if(code&&pip!==undefined)pipSizes[code]=pip;
+      }
+      return;
+    }
+    // Populate the scanner from Deriv history while the live subscription starts.
    const h=m.history||m.data?.history;
    if(h&&Array.isArray(h.prices)&&Array.isArray(h.times)){
      const precision=pipPlaces(m.pip_size??pipSizes[symbol]??2);
