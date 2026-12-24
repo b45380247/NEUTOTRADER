@@ -145,6 +145,7 @@ function connect(symbol){
    if(m.msg_type==="proposal"&&m.proposal){const p=m.proposal;const currency=quoteCurrency;$("payoutState").textContent="LIVE QUOTE RECEIVED";$("quotePayout").textContent=Number(p.payout).toFixed(2)+" "+currency;$("quoteProfit").textContent=(Number(p.payout)-Number(p.ask_price)).toFixed(2)+" "+currency;$("quoteStake").textContent=Number(p.ask_price).toFixed(2)+" "+currency;$("quoteDetail").textContent=(p.longcode||"Deriv price proposal received.")+" · Quote only; no trade placed.";return;}
    if(m.msg_type==="active_symbols"||m.active_symbols){
      const list=m.active_symbols||m.data?.active_symbols||[];
+     const sel=$("market"),current=sel.value;
      const symbolOf=item=>item?.underlying_symbol||item?.symbol||"";
      const nameOf=item=>item?.underlying_symbol_name||item?.display_name||item?.market_display_name||symbolOf(item);
      const markets=list.filter(item=>symbolOf(item)&&(/volatility/i.test(nameOf(item))||/^1HZ(10|25|50|75|100)V$/.test(symbolOf(item))||/^R_(10|25|50|75|100)$/.test(symbolOf(item))));
