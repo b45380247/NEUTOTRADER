@@ -132,6 +132,14 @@ function connect(symbol){
  socket.onopen=()=>{if(myId!==connectionId)return;if(connectTimer){clearTimeout(connectTimer);connectTimer=null;}retry=0;status("SERVER REACHED · CHECKING DERIV FEED",false);$("marketState").textContent="WEBSOCKET OPEN · CHECKING SERVER RESPONSE";$("tapeStatus").textContent="REQUESTING MARKET LIST, LIVE TICKS AND HISTORY";
    // Follow Deriv's documented public-feed request order.
    socket.send(JSON.stringify({active_symbols:"brief",req_id:1}));
+   // Subscribe to the chosen market immediately; live ticks must not depend on active_symbols returning first.
+   if(!tickRequestSent){
+     tickRequestSent=true;
+     socket.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:2}));
+     socket.send(JSON.stringify({ticks_history:symbol,count:5000,end:"latest",style:"ticks",req_id:3}));
+     $("marketState").textContent="WEBSOCKET OPEN · DIRECT TICK SUBSCRIPTION REQUESTED FOR "+symbol;
+     $("tapeStatus").textContent="DIRECT LIVE TICK REQUEST SENT";
+   }
    // Confirm that the server can answer independently of the tick subscription.
    socket.send(JSON.stringify({ping:1,req_id:4}));
    if(pingTimer)clearInterval(pingTimer);
