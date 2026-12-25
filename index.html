@@ -142,6 +142,12 @@ function connect(symbol){
    }
    // Confirm that the server can answer independently of the tick subscription.
    socket.send(JSON.stringify({ping:1,req_id:4}));
+   // If the owner has already authorized a Deriv account, also request this
+   // read-only tick stream on that authenticated socket as a fallback.
+   if(accountSocket&&accountSocket.readyState===WebSocket.OPEN){
+     accountSocket.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:12}));
+     accountSocket.send(JSON.stringify({ticks_history:symbol,count:500,end:"latest",style:"ticks",req_id:13}));
+   }
    if(pingTimer)clearInterval(pingTimer);
    pingTimer=setInterval(()=>{if(myId===connectionId&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({ping:1,req_id:4}));},30000);
    noTickTimer=setTimeout(()=>{if(myId!==connectionId||ticks.some(x=>x.live))return;status("SERVER REACHED · NO LIVE TICKS",false);$("marketState").textContent="Deriv WebSocket opened, but no live tick arrived for "+symbol+". Check the feed response status below; account authorization does not control this public stream.";$("tapeStatus").textContent="NO LIVE TICK · WAITING FOR DERIV RESPONSE";scheduleReconnect();},15000);
@@ -228,8 +234,26 @@ async function connectAccount(){
   if(!url||!/^wss:\/\/api\.derivws\.com\/trading\/v1\/options\/ws\/(demo|real)\?otp=/.test(url))throw new Error("Deriv did not return a valid one-time authorization URL.");
   if(accountSocket){try{accountSocket.close()}catch(_){}}
   accountSocket=new WebSocket(url);const socket=accountSocket;
-  socket.onopen=()=>{if(accountSocket!==socket)return;$("accountStatus").textContent="DERIV ACCOUNT AUTHORIZED";$("accountStatus").style.color="var(--green)";$("accountMessage").textContent="Deriv accepted the one-time authenticated WebSocket connection for account "+id+". Analysis only — no buy or sell requests are sent.";btn.textContent="Reconnect Deriv Account";btn.disabled=false;$("apiToken").value="";sessionToken="";};
-  socket.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(_){return;}if(m.error){$("accountStatus").textContent="AUTHORIZATION FAILED";$("accountStatus").style.color="var(--red)";$("accountMessage").textContent=m.error.message||"Deriv rejected the authenticated connection.";btn.disabled=false;return;}};
+  socket.onopen=()=>{if(accountSocket!==socket)return;$("accountStatus").textContent="DERIV ACCOUNT AUTHORIZED";$("accountStatus").style.color="var(--green)";$("accountMessage").textContent="Deriv accepted the one-time authenticated WebSocket connection for account "+id+". Analysis only — no buy or sell requests are sent.";btn.textContent="Reconnect Deriv Account";btn.disabled=false;$("apiToken").value="";sessionToken="";
+    // Use the already-authorized socket as a second read-only source for live ticks.
+    const selected=$("market").value;
+    if(selected){socket.send(JSON.stringify({ticks:selected,subscribe:1,req_id:12}));socket.send(JSON.stringify({ticks_history:selected,count:500,end:"latest",style:"ticks",req_id:13}));}
+  };
+  socket.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(_){return;}
+    if(m.error){$("accountStatus").textContent="AUTHORIZATION FAILED";$("accountStatus").style.color="var(--red)";$("accountMessage").textContent=m.error.message||"Deriv rejected the authenticated connection.";btn.disabled=false;return;}
+    // Fallback only: do not double-count ticks if the public feed is already live.
+    if(m.msg_type==="tick"&&m.tick&&m.tick.quote!==undefined&&!ticks.some(x=>x.live)){
+      const t=m.tick,q=Number(t.quote),symbol=$("market").value;
+      if(t.symbol&&t.symbol!==symbol)return;
+      if(!Number.isFinite(q))return;
+      const precision=pipPlaces(t.pip_size??pipSizes[symbol]??2),d=digitOf(q,precision);
+      if(d===null)return;
+      if(noTickTimer){clearTimeout(noTickTimer);noTickTimer=null;}
+      const liveTick={q,d,time:Number(t.epoch)?Number(t.epoch)*1000:Date.now(),live:true};
+      ticks.push(liveTick);total++;if(ticks.length>5000)ticks.shift();marketHistory[symbol]=ticks.slice(-5000);
+      $("marketState").textContent="LIVE DATA RECEIVED · AUTHORIZED FEED";$("tapeStatus").textContent="LIVE TICKS RECEIVED · AUTHORIZED FEED";status("CONNECTED · LIVE TICKS",true);render();
+    }
+  };
   socket.onerror=()=>{$("accountStatus").textContent="AUTHORIZATION FAILED";$("accountStatus").style.color="var(--red)";$("accountMessage").textContent="Secure connection failed. Check token permission, App ID and network.";btn.disabled=false;};
   socket.onclose=()=>{if(accountSocket===socket&&$("accountStatus").textContent==="DERIV ACCOUNT AUTHORIZED"){$("accountStatus").textContent="DISCONNECTED";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent="Deriv session closed. Re-enter your token to reconnect.";btn.disabled=false;sessionToken="";accountListLoaded=false;accountList=[];}};
  }catch(e){$("accountStatus").textContent="NOT AUTHORIZED";$("accountStatus").style.color="var(--amber)";$("accountMessage").textContent=e.message;btn.disabled=false;}
