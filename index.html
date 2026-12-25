@@ -115,7 +115,7 @@ const names={R_10:"Volatility 10 Index","1HZ10V":"Volatility 10 (1s)",R_25:"Vola
 // Deriv documents this public endpoint for unauthenticated live market data.
 const endpoint="wss://api.derivws.com/trading/v1/options/ws/public";
 let ws=null,ticks=[],total=0,marketHistory={},reconnectTimer=null,noTickTimer=null,connectTimer=null,pingTimer=null,pingCheckTimer=null,retry=0,activeSymbol="",pipSizes={},manualClose=false,connectionId=0,refreshTimer=null,proposalReq=100,quoteCurrency="USD",refreshCountdownTimer=null,refreshRemaining=10;
-let selectedMarketType="even",marketScanActive=false,marketAutoRefresh=false,marketScanTicks=[],marketScanResultTicks=[],marketScanTarget=8,marketScanTimeout=null;
+let selectedMarketType="even",marketScanActive=false,marketAutoRefresh=false,marketScanTicks=[],marketScanResultTicks=[],marketScanTarget=8,marketScanTimeout=null,lastPublicTickAt=0;
 function status(s,good=false){$("connText").textContent=s;$("conn").style.color=good?"var(--green)":"var(--amber)";}
 function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o));}
 function scheduleReconnect(){if(manualClose||!navigator.onLine||reconnectTimer)return;if(retry>=3){status("CONNECTION FAILED · RETRY MANUALLY",false);$("marketState").textContent+=" Automatic retries paused after 3 failed attempts so the actual Deriv error stays visible. Check network access to api.derivws.com, then change market or refresh to try again.";$("tapeStatus").textContent="CONNECTION FAILED · MANUAL RETRY";return;}const delay=Math.min(15000,1500*Math.pow(2,retry++));status("RETRYING IN "+Math.ceil(delay/1000)+"s");reconnectTimer=setTimeout(()=>{reconnectTimer=null;connect(activeSymbol||$("market").value)},delay);}
@@ -177,7 +177,7 @@ function connect(symbol){
    if(t&&t.quote!==undefined){if(t.symbol&&t.symbol!==symbol)return;const q=Number(t.quote);if(!Number.isFinite(q))return;
      const precision=pipPlaces(t.pip_size??pipSizes[symbol]??pipSizes[t.symbol]??2);const d=digitOf(q,precision);if(d===null)return;
      if(noTickTimer){clearTimeout(noTickTimer);noTickTimer=null;}
-     const liveTick={q,d,time:Date.now(),live:true};ticks.push(liveTick);total++;if(ticks.length>5000)ticks.shift();marketHistory[symbol]=ticks.slice(-5000);
+     const liveTick={q,d,time:Date.now(),live:true};lastPublicTickAt=Date.now();ticks.push(liveTick);total++;if(ticks.length>5000)ticks.shift();marketHistory[symbol]=ticks.slice(-5000);
      if(marketScanActive&&symbol===activeSymbol){marketScanTicks.push(liveTick);if(marketScanTicks.length>=marketScanTarget){marketScanResultTicks=marketScanTicks.slice(0,marketScanTarget);marketScanActive=false;if(marketScanTimeout){clearTimeout(marketScanTimeout);marketScanTimeout=null;}}}
      // Confirm live status only after an actual valid tick for the selected market arrives.
      $("marketState").textContent="LIVE DATA RECEIVED";$("tapeStatus").textContent="LIVE TICKS RECEIVED";status("CONNECTED · LIVE TICKS",true);
@@ -236,7 +236,7 @@ async function connectAccount(){
   socket.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(_){return;}
     if(m.error){$("accountStatus").textContent="AUTHORIZATION FAILED";$("accountStatus").style.color="var(--red)";$("accountMessage").textContent=m.error.message||"Deriv rejected the authenticated connection.";btn.disabled=false;return;}
     // Fallback only: do not double-count ticks if the public feed is already live.
-    if(m.msg_type==="tick"&&m.tick&&m.tick.quote!==undefined&&!ticks.some(x=>x.live)){
+    if(m.msg_type==="tick"&&m.tick&&m.tick.quote!==undefined&&Date.now()-lastPublicTickAt>5000){
       const t=m.tick,q=Number(t.quote),symbol=$("market").value;
       if(t.symbol&&t.symbol!==symbol)return;
       if(!Number.isFinite(q))return;
@@ -245,6 +245,7 @@ async function connectAccount(){
       if(noTickTimer){clearTimeout(noTickTimer);noTickTimer=null;}
       const liveTick={q,d,time:Number(t.epoch)?Number(t.epoch)*1000:Date.now(),live:true};
       ticks.push(liveTick);total++;if(ticks.length>5000)ticks.shift();marketHistory[symbol]=ticks.slice(-5000);
+      if(marketScanActive&&symbol===activeSymbol){marketScanTicks.push(liveTick);if(marketScanTicks.length>=marketScanTarget){marketScanResultTicks=marketScanTicks.slice(0,marketScanTarget);marketScanActive=false;if(marketScanTimeout){clearTimeout(marketScanTimeout);marketScanTimeout=null;}}}
       $("marketState").textContent="LIVE DATA RECEIVED · AUTHORIZED FEED";$("tapeStatus").textContent="LIVE TICKS RECEIVED · AUTHORIZED FEED";status("CONNECTED · LIVE TICKS",true);render();
     }
   };
@@ -362,7 +363,7 @@ function renderDeepScanner(){ /* Detailed scanner is consolidated into the singl
 function updateSelectedMarket(){renderMarketScan();}
 
 document.querySelectorAll(".market-pick").forEach(btn=>btn.addEventListener("click",()=>{selectedMarketType=btn.dataset.marketType;marketScanActive=false;marketAutoRefresh=false;marketScanTicks=[];marketScanResultTicks=[];updateSelectedMarket();updateEstimator();requestLiveProposal();}));
-$("marketScanButton").addEventListener("click",()=>{if(marketScanActive)return;if(!ws||ws.readyState!==WebSocket.OPEN){$("marketScanState").textContent="WAITING FOR LIVE CONNECTION";$("marketScanHint").textContent="The scanner needs a live Deriv tick stream. Wait for CONNECTED · LIVE TICKS, then tap Scan.";return;}if(marketScanTimeout)clearTimeout(marketScanTimeout);marketScanTicks=[];marketScanResultTicks=[];marketAutoRefresh=true;marketScanActive=true;renderMarketScan();marketScanTimeout=setTimeout(()=>{if(marketScanActive){marketScanActive=false;marketScanResultTicks=marketScanTicks.slice();$("marketScanState").textContent="SCAN PAUSED · FEED TOO SLOW";$("marketScanHint").textContent="Only "+marketScanTicks.length+" fresh ticks arrived. Check the live feed and tap Scan again.";renderMarketScan();}},30000);});
+$("marketScanButton").addEventListener("click",()=>{if(marketScanActive)return;if((!ws||ws.readyState!==WebSocket.OPEN)&&(!accountSocket||accountSocket.readyState!==WebSocket.OPEN)){$("marketScanState").textContent="WAITING FOR LIVE CONNECTION";$("marketScanHint").textContent="The scanner needs a live Deriv tick stream. Wait for CONNECTED · LIVE TICKS, then tap Scan.";return;}if(marketScanTimeout)clearTimeout(marketScanTimeout);marketScanTicks=[];marketScanResultTicks=[];marketAutoRefresh=true;marketScanActive=true;renderMarketScan();marketScanTimeout=setTimeout(()=>{if(marketScanActive){marketScanActive=false;marketScanResultTicks=marketScanTicks.slice();$("marketScanState").textContent="SCAN PAUSED · FEED TOO SLOW";$("marketScanHint").textContent="Only "+marketScanTicks.length+" fresh ticks arrived. Check the live feed and tap Scan again.";renderMarketScan();}},30000);});
 
 function updateEstimator(){
  const data=ticks.slice();if(data.length<20){$("edgeValue").textContent="COLLECTING TEST DATA";$("sampleSize").textContent="0";$("strongest").textContent="Need more live ticks";$("edgeNote").textContent="The estimator needs a separate holdout sample before it can assess a possible statistical edge.";return;}
@@ -398,7 +399,7 @@ function updateEstimator(){
  if(lower>0.5){$("edgeValue").textContent="POTENTIAL EDGE · REPEAT TEST";$("edgeNote").textContent="Selected market "+target.toUpperCase()+": "+(balanced*100).toFixed(1)+"% balanced accuracy; approximate 95% lower bound "+(lower*100).toFixed(1)+"%. This is one historical holdout, not a guarantee; repeat on fresh data before trusting it.";}
  else{$("edgeValue").textContent="NO VERIFIED EDGE";$("edgeNote").textContent="Selected market "+target.toUpperCase()+": "+(balanced*100).toFixed(1)+"% balanced accuracy; approximate 95% lower bound "+(lower*100).toFixed(1)+"%. The test does not establish an advantage over a 50% balanced baseline.";}
 }
-function setRefreshTimer(){if(refreshTimer)clearInterval(refreshTimer);if(refreshCountdownTimer)clearInterval(refreshCountdownTimer);const seconds=Number($("refreshInterval").value)||10;refreshRemaining=seconds;$("refreshCountdown").textContent=refreshRemaining+"s COUNTDOWN";refreshCountdownTimer=setInterval(()=>{refreshRemaining=refreshRemaining<=1?seconds:refreshRemaining-1;$("refreshCountdown").textContent=refreshRemaining+"s COUNTDOWN";},1000);refreshTimer=setInterval(()=>{if(ticks.length){render();$("tapeStatus").textContent="LIVE STREAM · ANALYSIS REFRESHED EVERY "+seconds+"s";}if(marketAutoRefresh&&!marketScanActive&&ws&&ws.readyState===WebSocket.OPEN){marketScanTicks=[];marketScanResultTicks=[];marketScanActive=true;renderMarketScan();marketScanTimeout=setTimeout(()=>{if(marketScanActive){marketScanActive=false;marketScanResultTicks=marketScanTicks.slice();renderMarketScan();}},30000);}},seconds*1000);}
+function setRefreshTimer(){if(refreshTimer)clearInterval(refreshTimer);if(refreshCountdownTimer)clearInterval(refreshCountdownTimer);const seconds=Number($("refreshInterval").value)||10;refreshRemaining=seconds;$("refreshCountdown").textContent=refreshRemaining+"s COUNTDOWN";refreshCountdownTimer=setInterval(()=>{refreshRemaining=refreshRemaining<=1?seconds:refreshRemaining-1;$("refreshCountdown").textContent=refreshRemaining+"s COUNTDOWN";},1000);refreshTimer=setInterval(()=>{if(ticks.length){render();$("tapeStatus").textContent="LIVE STREAM · ANALYSIS REFRESHED EVERY "+seconds+"s";}if(marketAutoRefresh&&!marketScanActive&&((ws&&ws.readyState===WebSocket.OPEN)||(accountSocket&&accountSocket.readyState===WebSocket.OPEN))){marketScanTicks=[];marketScanResultTicks=[];marketScanActive=true;renderMarketScan();marketScanTimeout=setTimeout(()=>{if(marketScanActive){marketScanActive=false;marketScanResultTicks=marketScanTicks.slice();renderMarketScan();}},30000);}},seconds*1000);}
 $("market").addEventListener("change",e=>connect(e.target.value));$("window").addEventListener("change",()=>render());$("targetDigit").addEventListener("change",()=>{render();requestLiveProposal();});$("quoteCurrency").addEventListener("change",e=>{quoteCurrency=e.target.value;requestLiveProposal();});$("refreshInterval").addEventListener("change",setRefreshTimer);
 window.addEventListener("online",()=>{if(!ws||ws.readyState!==WebSocket.OPEN)connect($("market").value)});window.addEventListener("offline",()=>status("OFFLINE"));
 window.addEventListener("pagehide",()=>{manualClose=true;if(reconnectTimer)clearTimeout(reconnectTimer);if(refreshTimer)clearInterval(refreshTimer);if(refreshCountdownTimer)clearInterval(refreshCountdownTimer);if(ws)ws.close();});
