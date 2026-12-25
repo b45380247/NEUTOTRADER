@@ -130,24 +130,17 @@ function connect(symbol){
  const socket=ws;let tickRequestSent=false;
  connectTimer=setTimeout(()=>{if(myId!==connectionId||socket.readyState===WebSocket.OPEN)return;status("DERIV SERVER NOT RESPONDING · RETRYING",false);$("marketState").textContent="The WebSocket handshake did not finish within 12 seconds. Check your internet connection or try again; no live tick has been confirmed.";try{socket.close()}catch(e){}scheduleReconnect();},12000);
  socket.onopen=()=>{if(myId!==connectionId)return;if(connectTimer){clearTimeout(connectTimer);connectTimer=null;}retry=0;status("SERVER REACHED · CHECKING DERIV FEED",false);$("marketState").textContent="WEBSOCKET OPEN · CHECKING SERVER RESPONSE";$("tapeStatus").textContent="REQUESTING MARKET LIST, LIVE TICKS AND HISTORY";
-   // Follow Deriv's documented public-feed request order.
-   socket.send(JSON.stringify({active_symbols:"brief",req_id:1}));
-   // Subscribe to the chosen market immediately; live ticks must not depend on active_symbols returning first.
+   // Restore the previously working request order: subscribe to the chosen
+   // market first, then request optional symbol metadata and history.
    if(!tickRequestSent){
      tickRequestSent=true;
      socket.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:2}));
-     socket.send(JSON.stringify({ticks_history:symbol,count:5000,end:"latest",style:"ticks",req_id:3}));
-     $("marketState").textContent="WEBSOCKET OPEN · DIRECT TICK SUBSCRIPTION REQUESTED FOR "+symbol;
-     $("tapeStatus").textContent="DIRECT LIVE TICK REQUEST SENT";
+     $("marketState").textContent="WEBSOCKET OPEN · TICK SUBSCRIPTION REQUESTED FOR "+symbol;
+     $("tapeStatus").textContent="LIVE TICK SUBSCRIPTION SENT";
    }
-   // Confirm that the server can answer independently of the tick subscription.
+   socket.send(JSON.stringify({active_symbols:"brief",req_id:1}));
+   socket.send(JSON.stringify({ticks_history:symbol,count:500,end:"latest",style:"ticks",req_id:3}));
    socket.send(JSON.stringify({ping:1,req_id:4}));
-   // If the owner has already authorized a Deriv account, also request this
-   // read-only tick stream on that authenticated socket as a fallback.
-   if(accountSocket&&accountSocket.readyState===WebSocket.OPEN){
-     accountSocket.send(JSON.stringify({ticks:symbol,subscribe:1,req_id:12}));
-     accountSocket.send(JSON.stringify({ticks_history:symbol,count:500,end:"latest",style:"ticks",req_id:13}));
-   }
    if(pingTimer)clearInterval(pingTimer);
    pingTimer=setInterval(()=>{if(myId===connectionId&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({ping:1,req_id:4}));},30000);
    noTickTimer=setTimeout(()=>{if(myId!==connectionId||ticks.some(x=>x.live))return;status("SERVER REACHED · NO LIVE TICKS",false);$("marketState").textContent="Deriv WebSocket opened, but no live tick arrived for "+symbol+". Check the feed response status below; account authorization does not control this public stream.";$("tapeStatus").textContent="NO LIVE TICK · WAITING FOR DERIV RESPONSE";scheduleReconnect();},15000);
