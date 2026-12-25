@@ -107,7 +107,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 <section class="card"><div class="label">NO TRADE assessment</div><div class="signal" id="noTrade">NO TRADE</div><div class="small" id="noTradeReason">Waiting for sufficient verified tick history.</div></section>
 <section class="card"><div class="label">Live contract quote · analysis only</div><div class="row"><span class="small">Quote currency</span><select id="quoteCurrency" aria-label="Quote currency"><option>USD</option><option>EUR</option><option>GBP</option></select></div><div class="signal" id="payoutState">REQUESTING QUOTE</div><div class="quote-row"><span>Stake used for quote</span><b id="quoteStake">1.00 USD</b></div><div class="quote-row"><span>Potential payout</span><b id="quotePayout">—</b></div><div class="quote-row"><span>Potential profit</span><b id="quoteProfit">—</b></div><div class="small" id="quoteDetail">A live price proposal is requested for the selected market. This does not place a trade.</div></section>
 <section class="card full"><div class="row"><h2>Recent tick tape</h2><span class="pill" id="tapeStatus">LIVE FEED PENDING</span></div><div class="tape" id="tape"></div></section>
-<section class="card full"><div class="warning"><b>Verification notice:</b> Signals are descriptive sample statistics only. No contract proposal/payout is connected in this analysis-only build, and no out-of-sample strategy validation has been completed. The app does not place trades. A panel can show an observed frequency without calling it a verified edge.</div></section>
+<section class="card full"><div class="warning"><b>Verification notice:</b> Signals are descriptive sample statistics only. No contract proposal/payout is connected in this analysis-only build. The app does not place trades and does not claim a verified edge.</div><div class="insight-card" style="margin-top:12px"><div class="row"><b>Rolling digit validation · session replay</b><span class="pill" id="validationStatus">COLLECTING DATA</span></div><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:8px"><div><div class="label">Walk-forward hit rate</div><div class="signal" id="validationHitRate">—</div></div><div><div class="label">Predictions tested</div><div class="signal" id="validationCount">0</div></div></div><div class="small" id="validationDetail">Collecting at least 101 live ticks. Each replay prediction uses only the preceding 100 digits and is tested against the next tick. This is a descriptive in-session replay, not proof of future accuracy.</div></div></section>
 </div></main><footer>NEUTOTRADER · ANALYSIS ONLY · No trade placement · No guaranteed accuracy</footer>
 <script>
 (()=> {
@@ -262,9 +262,21 @@ $("connectAccount").addEventListener("click",connectAccount);
 window.addEventListener("pagehide",()=>{sessionToken="";if(!$("rememberDerivToken")?.checked){$("apiToken").value="";}});
 function pct(a,n){return n?((a/n)*100):null}
 function fmt(v){return v===null||!Number.isFinite(v)?"—":v.toFixed(1)+"%"}
+function renderValidation(){
+ const minTrain=100,maxTests=500,begin=Math.max(100,ticks.length-maxTests);let tested=0,hits=0;
+ for(let i=begin;i<ticks.length;i++){
+  const counts=Array(10).fill(0);for(let j=i-100;j<i;j++)counts[ticks[j].d]++;
+  let forecast=0;for(let d=1;d<10;d++)if(counts[d]>counts[forecast])forecast=d;
+  tested++;if(forecast===ticks[i].d)hits++;
+ }
+ $("validationCount").textContent=String(tested);
+ $("validationHitRate").textContent=tested?fmt(pct(hits,tested)):"—";
+ $("validationStatus").textContent=tested>=100?"REPLAY AVAILABLE":"COLLECTING DATA";
+ $("validationDetail").textContent=tested>=100?"Rolling replay over the latest "+tested+" ticks: each digit forecast used only the previous 100 ticks; observed hit rate "+fmt(pct(hits,tested))+". A uniform random baseline is 10%. This retrospective replay is not a live forward test or proof of future accuracy.":"Collecting enough live ticks for a meaningful replay. At least 200 ticks are needed before displaying a result; current replay count: "+tested+".";
+}
 function render(q,d){
  const n=Math.min(Number($("window").value),ticks.length),sample=ticks.slice(-n),ds=sample.map(x=>x.d);
- $("tickCount").textContent=total;const latest=ticks.at(-1);const shownQ=q===undefined?(latest?.q??"—"):q;const shownD=d===undefined?(latest?.d??"—"):d;$("spotValue").textContent=shownQ;$("heroLastDigit").textContent=shownD;$("lastUpdate").textContent=ticks.length?new Date(latest.time).toLocaleTimeString():"—";$("spotTime").textContent=latest?new Date(latest.time).toLocaleTimeString()+" · Live Deriv tick":"Waiting for live tick";const previous=ticks.length>1?ticks.at(-2):null;$("spotDirection").textContent=latest&&previous?(latest.q>previous.q?"▲ Rise":latest.q<previous.q?"▼ Fall":"— Flat"):"—";
+ $("tickCount").textContent=total;renderValidation();const latest=ticks.at(-1);const shownQ=q===undefined?(latest?.q??"—"):q;const shownD=d===undefined?(latest?.d??"—"):d;$("spotValue").textContent=shownQ;$("heroLastDigit").textContent=shownD;$("lastUpdate").textContent=ticks.length?new Date(latest.time).toLocaleTimeString():"—";$("spotTime").textContent=latest?new Date(latest.time).toLocaleTimeString()+" · Live Deriv tick":"Waiting for live tick";const previous=ticks.length>1?ticks.at(-2):null;$("spotDirection").textContent=latest&&previous?(latest.q>previous.q?"▲ Rise":latest.q<previous.q?"▼ Fall":"— Flat"):"—";
  const counts=Array(10).fill(0);ds.forEach(x=>counts[x]++);const max=Math.max(0,...counts),auto=counts.indexOf(max);const even=ds.filter(x=>x%2===0).length,odd=ds.length-even;
  $("digits").innerHTML=counts.map((c,i)=>`<div class="digit"><b>${i}</b><span>${fmt(pct(c,n))}</span></div>`).join("");
  const recent=sample.slice(-24).reverse();$("heroDigitTape").innerHTML=recent.map((x,i)=>'<span class="tape-digit '+(x.d%2===0?'hot ':'')+(i===0?'latest':'')+'">'+x.d+'</span>').join("");
