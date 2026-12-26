@@ -77,10 +77,10 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
   <div class="scanner-digit-output" id="scannerDigitOutput" hidden><div class="label">Historical candidate digit · not guaranteed</div><div class="scanner-digit-big" id="scanNextDigit">—</div><div class="small" id="scanCandidateDetail">Waiting for completed scan.</div></div>
   <div class="scan-result" id="marketScanResult" hidden>
    <div><div class="label">Selected analysis</div><strong id="scanContractName">—</strong></div>
-   <div><div class="label">Observed outcome rate</div><strong id="scanContractRate">—</strong></div>
+   <div><div class="label">Same-context outcome rate</div><strong id="scanContractRate">—</strong></div>
    <div><div class="label">Latest digit in scan</div><strong id="scanLastDigit">—</strong></div>
    <div><div class="label">Transition history</div><strong id="scanTransitionCount">—</strong></div>
-   <div style="grid-column:1/-1"><div class="label">Historical next-digit distribution · 0–9</div><strong id="scanNextDistribution" style="font-size:13px;line-height:1.7">Waiting for scan</strong><div class="small" id="scanNextNote">Historical transitions only; not a guaranteed next-digit prediction.</div></div>
+   <div style="grid-column:1/-1"><div class="label">Scanner decision</div><strong id="scanNextDistribution" style="font-size:13px;line-height:1.7">Waiting for scan</strong><div class="small" id="scanNextNote">Historical transitions only; not a guaranteed next-digit prediction.</div></div>
   </div>
   <div class="row" style="margin-top:12px"><div><div class="label">LIVE STRATEGY MONITOR</div><div class="small">Rolling live-tick sample · observed outcomes, not guaranteed predictions</div></div><span class="pill" id="strategySampleStatus">WAITING FOR LIVE DATA</span></div>
   <div class="strategy-board" id="strategyBoard">
