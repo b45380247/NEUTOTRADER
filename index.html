@@ -54,7 +54,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 .spot-analysis-block{padding:12px 14px;border-top:1px solid var(--line)}.spot-analysis-block .insight-grid{margin-top:8px}.spot-analysis-block .insight-cell{padding:9px}.spot-analysis-block .insight-value{font-size:20px}
 /* Keep the scanner focused on one selected strategy instead of a wall of changing figures. */
 .strategy-board,.scanner-digit-output{display:none!important}
-#marketScanResult>div:nth-child(n+3){display:none}
+#marketScanResult>div:nth-child(n+3){display:block}#marketScanResult{grid-template-columns:1fr 1fr}#marketScanResult>div:nth-child(3),#marketScanResult>div:nth-child(4),#marketScanResult>div:nth-child(5){grid-column:1/-1}
 #marketScanResult{grid-template-columns:1fr 1fr}
 #marketScanResult>div:nth-child(2) strong{color:var(--cyan)}
 </style></head>
@@ -334,62 +334,84 @@ function render(q,d){
 }
 
 function renderMarketScan(){
- const live=ticks.filter(x=>x.live&&Number.isInteger(x.d)).slice(-100);
+ const live=ticks.filter(x=>x.live&&Number.isInteger(x.d)).slice(-500);
  const n=live.length,active=marketScanActive;
  const chosen=$("targetDigit").value==="auto"?null:Number($("targetDigit").value);
- const target=chosen===null?(live.length?live.reduce((a,x)=>{a[x.d]++;return a},Array(10).fill(0)).indexOf(Math.max(...live.reduce((a,x)=>{a[x.d]++;return a},Array(10).fill(0)))):0):chosen;
+ const allCounts=Array(10).fill(0);live.forEach(t=>allCounts[t.d]++);
+ const target=chosen===null?(n?allCounts.indexOf(Math.max(...allCounts)):0):chosen;
  $("marketScanButton").classList.toggle("active",active);
  $("marketScanButton").setAttribute("aria-pressed",active?"true":"false");
  $("marketScanButton").innerHTML=active?"STOP<br>SCANNER":"START<br>SCANNER";
- $("scannerInlineStatus").textContent=active?"MONITORING LIVE TICKS":(n?"READY · "+n+" LIVE TICKS":"WAITING FOR LIVE DATA");
+ $("scannerInlineStatus").textContent=active?"ANALYSING LIVE TICKS":(n?"READY · "+n+" LIVE TICKS":"WAITING FOR LIVE DATA");
  $("scannerInlineStatus").className="pill"+(n>=100?" good":"");
- $("scannerDigitOutput").hidden=!n;
+ $("scannerDigitOutput").hidden=true;
  $("marketScanResult").hidden=!n;
- $("strategySampleStatus").textContent=n>=100?"100 LIVE TICKS · READY":n+" / 100 LIVE TICKS";
+ $("strategySampleStatus").textContent=n+" / 500 LIVE TICKS";
  $("strategyMatchDigit").textContent=String(target);
  $("strategyDifferDigit").textContent=String(target);
  if(active){
-  $("marketScanState").textContent="SCANNING LIVE · "+n+"/100 TICKS";
-  $("marketScanHint").textContent="Continuously monitoring "+(names[activeSymbol]||activeSymbol)+". Tap Stop Scanner to pause.";
+  $("marketScanState").textContent="SCANNING · "+n+" LIVE TICKS";
+  $("marketScanHint").textContent="Testing the selected contract against earlier transitions from the same last-digit context. The scanner only reports a signal when the sample supports it.";
  }else{
-  $("marketScanState").textContent=n?"LIVE SAMPLE READY · NO VERIFIED PREDICTION":"WAITING FOR LIVE TICKS";
-  $("marketScanHint").textContent=n?"Live analysis is paused. Start Scanner to resume. The rate below describes recent ticks; it is not a prediction.":"Connect to the selected Deriv market and wait for genuine live ticks.";
+  $("marketScanState").textContent=n?"SAMPLE READY · SCAN PAUSED":"WAITING FOR LIVE TICKS";
+  $("marketScanHint").textContent=n?"Tap Start Scanner to analyse the latest live sample. No signal is guaranteed.":"Waiting for genuine live ticks from the selected Deriv market.";
  }
  if(!n){
-  ["strategyEven","strategyOdd","strategyOver","strategyUnder","strategyMatches","strategyDiffers","strategyRise","strategyFall","scanNextDigit","scanContractRate","scanLastDigit","scanTransitionCount"].forEach(id=>$(id).textContent="—");
-  $("scanContractName").textContent="—";$("scanNextDistribution").textContent="Waiting for live ticks";$("scanCandidateDetail").textContent="No live sample yet.";
+  ["scanContractName","scanContractRate","scanLastDigit","scanTransitionCount"].forEach(id=>$(id).textContent="—");
+  $("scanNextDistribution").textContent="Waiting for live ticks";
+  $("scanNextNote").textContent="No analysis until live ticks arrive.";
   return;
  }
- const pct=(v,d)=>d?(100*v/d).toFixed(1)+"%":"—";
- const counts=Array(10).fill(0);live.forEach(t=>counts[t.d]++);
- const even=live.filter(t=>t.d%2===0).length,odd=n-even,over=live.filter(t=>t.d>=5).length,under=n-over;
- const matches=counts[target],differs=n-matches;
- let rises=0,falls=0;for(let i=1;i<n;i++){if(live[i].q>live[i-1].q)rises++;else if(live[i].q<live[i-1].q)falls++;}
- const transitions=Math.max(0,n-1);
- const put=(id,val,note)=>{$(id).textContent=val;$(id+"Note").textContent=note;};
- put("strategyEven",pct(even,n),even+" of "+n+" live ticks · 50% reference");
- put("strategyOdd",pct(odd,n),odd+" of "+n+" live ticks · 50% reference");
- put("strategyOver",pct(over,n),over+" of "+n+" live ticks · 50% reference");
- put("strategyUnder",pct(under,n),under+" of "+n+" live ticks · 50% reference");
- put("strategyMatches",pct(matches,n),matches+" of "+n+" live ticks · 10% reference");
- put("strategyDiffers",pct(differs,n),differs+" of "+n+" live ticks · 90% reference");
- put("strategyRise",pct(rises,transitions),rises+" of "+transitions+" transitions · 50% reference");
- put("strategyFall",pct(falls,transitions),falls+" of "+transitions+" transitions · 50% reference");
  const type=selectedMarketType||"even";
- const labels={even:"Even",odd:"Odd",over:"Over 5",under:"Under 5",matches:"Matches "+target,differs:"Differs "+target,rise:"Rise",fall:"Fall"};
- const rate={even:pct(even,n),odd:pct(odd,n),over:pct(over,n),under:pct(under,n),matches:pct(matches,n),differs:pct(differs,n),rise:pct(rises,transitions),fall:pct(falls,transitions)}[type];
+ const labels={even:"Even",odd:"Odd","over":"Over 5","under":"Under 5",matches:"Matches "+target,differs:"Differs "+target,rise:"Rise",fall:"Fall"};
+ const outcome=(cur,prev)=>{
+  if(type==="even")return cur.d%2===0;
+  if(type==="odd")return cur.d%2===1;
+  if(type==="over")return cur.d>5;
+  if(type==="under")return cur.d<5;
+  if(type==="matches")return cur.d===target;
+  if(type==="differs")return cur.d!==target;
+  if(type==="rise")return cur.q>prev.q;
+  if(type==="fall")return cur.q<prev.q;
+  return null;
+ };
+ const current=live[n-1],contextDigit=current.d;
+ let contextTotal=0,contextHits=0,allTotal=0,allHits=0;
+ for(let i=0;i<n-1;i++){
+  const y=outcome(live[i+1],live[i]);
+  if(y===null)continue;
+  allTotal++;if(y)allHits++;
+  if(live[i].d===contextDigit){contextTotal++;if(y)contextHits++;}
+ }
+ const rate=contextTotal?contextHits/contextTotal:null;
+ const baseline=allTotal?allHits/allTotal:null;
+ const wilsonLower=(hits,total)=>{
+  if(!total)return 0;
+  const z=1.96,p=hits/total,z2=z*z;
+  return (p+z2/(2*total)-z*Math.sqrt((p*(1-p)+z2/(4*total))/total))/(1+z2/total);
+ };
+ const lower=wilsonLower(contextHits,contextTotal);
+ const enough=contextTotal>=30&&allTotal>=100;
+ const signal=enough&&baseline!==null&&lower>baseline;
  $("scanContractName").textContent=labels[type]||type;
- $("scanContractRate").textContent=rate+" · "+n+" live ticks";
- $("scanLastDigit").textContent=String(live[n-1].d);
- $("scanTransitionCount").textContent=String(transitions);
- const last=live[n-1].d;
- const nextCounts=Array(10).fill(0);
- for(let i=0;i<live.length-1;i++)if(live[i].d===last)nextCounts[live[i+1].d]++;
- const totalNext=nextCounts.reduce((a,b)=>a+b,0),candidate=nextCounts.indexOf(Math.max(...nextCounts));
- $("scanNextDigit").textContent=totalNext?String(candidate):"—";
- $("scanCandidateDetail").textContent=totalNext?"Most frequent following digit in this live sample · "+nextCounts[candidate]+"/"+totalNext+" transitions. Historical description only, not a forecast.":"Not enough repeated transitions after digit "+last+".";
- $("scanNextDistribution").textContent=totalNext?nextCounts.map((v,d)=>d+":"+pct(v,totalNext)).join(" · "):"Insufficient repeated transitions";
- $("scanNextNote").textContent="Rolling live sample only. Frequencies do not establish a profitable edge or predict the next tick.";
+ $("scanContractRate").textContent=rate===null?"—":(rate*100).toFixed(1)+"% · "+contextTotal+" similar transitions";
+ $("scanLastDigit").textContent=String(contextDigit);
+ $("scanTransitionCount").textContent=String(allTotal);
+ let decision,detail;
+ if(!enough){
+  decision="NOT ENOUGH DATA";
+  detail="Need at least 30 transitions after current last digit "+contextDigit+" and 100 total transitions. Current: "+contextTotal+" similar, "+allTotal+" total.";
+ }else if(signal){
+  decision="POTENTIAL SIGNAL · VALIDATE";
+  detail="The 95% lower confidence bound for this context ("+(lower*100).toFixed(1)+"%) is above the overall sample rate ("+(baseline*100).toFixed(1)+"%). This is a research signal, not proof of a profitable trade.";
+ }else{
+  decision="NO VERIFIED EDGE";
+  detail="Similar-context rate does not clear the overall sample benchmark with a 95% confidence margin. Wait for more data; do not treat the frequency as a prediction.";
+ }
+ $("scanNextDistribution").textContent=decision;
+ $("scanNextNote").textContent=detail;
+ $("scanCandidateDetail").textContent="Context: previous last digit "+contextDigit+". This tests historical next outcomes only; it cannot know the next tick.";
+ $("scanNextDigit").textContent="—";
 }
 function renderDeepScanner(){ /* Detailed scanner is consolidated into the single live scanner panel above. */ }
 
@@ -406,7 +428,7 @@ function updateEstimator(){
  const outcome=(t,prev)=>{
   if(target==="even")return t.d%2===0;
   if(target==="odd")return t.d%2===1;
-  if(target==="over")return t.d>4;
+  if(target==="over")return t.d>5;
   if(target==="under")return t.d<5;
   if(target==="matches")return t.d===chosen;
   if(target==="differs")return t.d!==chosen;
