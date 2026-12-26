@@ -49,6 +49,8 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 
 .scanner-inline{margin:12px 0 0;padding:13px;border:1px solid #2b5260;border-radius:13px;background:linear-gradient(145deg,#0c2230,#091824)}.scanner-inline-controls{display:flex;align-items:center;gap:14px;margin-top:10px}.scanner-inline .scan-orb{width:88px;height:88px;flex-basis:88px}.scanner-digit-output{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px;border:1px solid #28634d;border-radius:12px;background:#102b25}.scanner-digit-big{display:grid;place-items:center;width:76px;height:76px;flex:0 0 76px;border-radius:18px;background:#123c2e;border:1px solid #398765;color:var(--green);font-size:48px;font-weight:900}.scanner-digit-output .small{flex:1}.scanner-inline .scan-result{margin-top:12px}.scanner-inline .scan-result strong{overflow-wrap:anywhere}@media(max-width:380px){.scanner-inline-controls{gap:10px}.scanner-inline .scan-orb{width:78px;height:78px;flex-basis:78px;font-size:11px}.scanner-digit-big{width:66px;height:66px;flex-basis:66px;font-size:42px}} 
 .quote-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}.quote-row b{color:var(--green)}
+
+.strategy-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:12px}.strategy-cell{background:#0a1524;border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}.strategy-cell b{display:block;font-size:15px;margin-top:5px}.strategy-cell .small{font-size:10px}.strategy-cell .strategy-rate{color:var(--cyan);font-size:18px;font-weight:850}.scanner-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.scanner-actions button{flex:1;min-width:130px}@media(min-width:620px){.strategy-board{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .spot-analysis-block{padding:12px 14px;border-top:1px solid var(--line)}.spot-analysis-block .insight-grid{margin-top:8px}.spot-analysis-block .insight-cell{padding:9px}.spot-analysis-block .insight-value{font-size:20px}</style></head>
 <body>
 <header><div class="brand">NEUTOTRADER</div><div class="sub">PRECISION MARKET INTELLIGENCE · LIVE TICK ANALYSIS · NO TRADE EXECUTION</div><div class="status" id="conn"><span class="dot"></span><span id="connText">CONNECTING</span></div></header>
@@ -65,7 +67,7 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
  <div class="scanner-inline">
   <div class="row"><div><div class="label">MARKET DIGIT SCANNER</div><div class="small">Selected index and contract · one live scan box</div></div><span class="pill" id="scannerInlineStatus">READY</span><span class="pill" id="refreshCountdown">10s COUNTDOWN</span></div>
   <div class="market-picks" id="marketPicks"><button type="button" class="market-pick active" data-market-type="even">Even</button><button type="button" class="market-pick" data-market-type="odd">Odd</button><button type="button" class="market-pick" data-market-type="over">Over 5</button><button type="button" class="market-pick" data-market-type="under">Under 5</button><button type="button" class="market-pick" data-market-type="matches">Matches</button><button type="button" class="market-pick" data-market-type="differs">Differs</button><button type="button" class="market-pick" data-market-type="rise">Rise</button><button type="button" class="market-pick" data-market-type="fall">Fall</button></div>
-  <div class="scanner-inline-controls"><button type="button" class="scan-orb" id="marketScanButton" aria-pressed="false">TAP TO<br>SCAN</button><div class="scan-readout"><div class="label">Scanner status</div><b id="marketScanState">SCAN NOT STARTED</b><div class="small" id="marketScanHint">Choose a contract, then tap SCAN. It analyses 8 fresh live ticks from this selected market and refreshes every 10 seconds.</div></div></div>
+  <div class="scanner-inline-controls"><button type="button" class="scan-orb" id="marketScanButton" aria-pressed="false">START<br>SCANNER</button><div class="scan-readout"><div class="label">Scanner status</div><b id="marketScanState">SCAN NOT STARTED</b><div class="small" id="marketScanHint">Choose a contract and start the scanner. It monitors a rolling sample of up to 100 genuine live ticks and updates as new ticks arrive.</div></div></div>
   <div class="scanner-digit-output" id="scannerDigitOutput" hidden><div class="label">Historical candidate digit · not guaranteed</div><div class="scanner-digit-big" id="scanNextDigit">—</div><div class="small" id="scanCandidateDetail">Waiting for completed scan.</div></div>
   <div class="scan-result" id="marketScanResult" hidden>
    <div><div class="label">Selected contract</div><strong id="scanContractName">—</strong></div>
@@ -73,6 +75,18 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
    <div><div class="label">Latest digit in scan</div><strong id="scanLastDigit">—</strong></div>
    <div><div class="label">Transition history</div><strong id="scanTransitionCount">—</strong></div>
    <div style="grid-column:1/-1"><div class="label">Historical next-digit distribution · 0–9</div><strong id="scanNextDistribution" style="font-size:13px;line-height:1.7">Waiting for scan</strong><div class="small" id="scanNextNote">Historical transitions only; not a guaranteed next-digit prediction.</div></div>
+  </div>
+  <div class="row" style="margin-top:12px"><div><div class="label">LIVE STRATEGY MONITOR</div><div class="small">Rolling live-tick sample · observed outcomes, not guaranteed predictions</div></div><span class="pill" id="strategySampleStatus">WAITING FOR LIVE DATA</span></div>
+  <div class="strategy-board" id="strategyBoard">
+   <div class="strategy-cell"><div class="label">EVEN</div><div class="strategy-rate" id="strategyEven">—</div><div class="small" id="strategyEvenNote">50% reference</div></div>
+   <div class="strategy-cell"><div class="label">ODD</div><div class="strategy-rate" id="strategyOdd">—</div><div class="small" id="strategyOddNote">50% reference</div></div>
+   <div class="strategy-cell"><div class="label">OVER 5</div><div class="strategy-rate" id="strategyOver">—</div><div class="small" id="strategyOverNote">50% reference</div></div>
+   <div class="strategy-cell"><div class="label">UNDER 5</div><div class="strategy-rate" id="strategyUnder">—</div><div class="small" id="strategyUnderNote">50% reference</div></div>
+   <div class="strategy-cell"><div class="label">MATCHES <span id="strategyMatchDigit">AUTO</span></div><div class="strategy-rate" id="strategyMatches">—</div><div class="small" id="strategyMatchesNote">10% reference</div></div>
+   <div class="strategy-cell"><div class="label">DIFFERS <span id="strategyDifferDigit">AUTO</span></div><div class="strategy-rate" id="strategyDiffers">—</div><div class="small" id="strategyDiffersNote">90% reference</div></div>
+   <div class="strategy-cell"><div class="label">RISE</div><div class="strategy-rate" id="strategyRise">—</div><div class="small" id="strategyRiseNote">50% reference</div></div>
+   <div class="strategy-cell"><div class="label">FALL</div><div class="strategy-rate" id="strategyFall">—</div><div class="small" id="strategyFallNote">50% reference</div></div>
+  </div>
   </div>
  </div>
 
@@ -314,71 +328,69 @@ function render(q,d){
 }
 
 function renderMarketScan(){
- const active=marketScanActive;
- const result=marketScanResultTicks;
- const sample=active?marketScanTicks:result;
- const count=sample.length;
+ const live=ticks.filter(x=>x.live&&Number.isInteger(x.d)).slice(-100);
+ const n=live.length,active=marketScanActive;
+ const chosen=$("targetDigit").value==="auto"?null:Number($("targetDigit").value);
+ const target=chosen===null?(live.length?live.reduce((a,x)=>{a[x.d]++;return a},Array(10).fill(0)).indexOf(Math.max(...live.reduce((a,x)=>{a[x.d]++;return a},Array(10).fill(0)))):0):chosen;
  $("marketScanButton").classList.toggle("active",active);
  $("marketScanButton").setAttribute("aria-pressed",active?"true":"false");
- $("marketScanButton").innerHTML=active?"SCANNING…":"TAP TO<br>SCAN";
- $("scannerInlineStatus").textContent=active?"SCANNING "+count+"/"+marketScanTarget:(count?"SCAN COMPLETE":"READY");
- $("scannerInlineStatus").className="pill"+(count&&!active?" good":"");
- $("scannerDigitOutput").hidden=!count||active;
- $("marketScanResult").hidden=!count||active;
+ $("marketScanButton").innerHTML=active?"STOP<br>SCANNER":"START<br>SCANNER";
+ $("scannerInlineStatus").textContent=active?"MONITORING LIVE TICKS":(n?"READY · "+n+" LIVE TICKS":"WAITING FOR LIVE DATA");
+ $("scannerInlineStatus").className="pill"+(n>=100?" good":"");
+ $("scannerDigitOutput").hidden=!n;
+ $("marketScanResult").hidden=!n;
+ $("strategySampleStatus").textContent=n>=100?"100 LIVE TICKS · READY":n+" / 100 LIVE TICKS";
+ $("strategyMatchDigit").textContent=String(target);
+ $("strategyDifferDigit").textContent=String(target);
  if(active){
-   $("marketScanState").textContent="COLLECTING LIVE TICKS · "+count+"/"+marketScanTarget;
-   $("marketScanHint").textContent="Receiving fresh ticks for "+(names[activeSymbol]||activeSymbol)+". The scan completes after "+marketScanTarget+" new ticks.";
- }else if(!count){
-   $("marketScanState").textContent="SCAN NOT STARTED";
-   $("marketScanHint").textContent="Choose a contract, then tap SCAN. It analyses "+marketScanTarget+" fresh live ticks from this selected market and refreshes every 10 seconds.";
-   $("scanNextDigit").textContent="—";
-   $("scanCandidateDetail").textContent="Waiting for completed scan.";
-   $("scanContractName").textContent="—";$("scanContractRate").textContent="—";$("scanLastDigit").textContent="—";$("scanTransitionCount").textContent="—";$("scanNextDistribution").textContent="Waiting for scan";
-   return;
+  $("marketScanState").textContent="SCANNING LIVE · "+n+"/100 TICKS";
+  $("marketScanHint").textContent="Continuously monitoring "+(names[activeSymbol]||activeSymbol)+". Tap Stop Scanner to pause.";
  }else{
-   $("marketScanState").textContent="SCAN COMPLETE · "+count+" LIVE TICKS";
-   $("marketScanHint").textContent="Completed using fresh ticks from "+(names[activeSymbol]||activeSymbol)+". Tap Scan to run another sample.";
+  $("marketScanState").textContent=n?"MONITOR PAUSED · "+n+" LIVE TICKS":"WAITING FOR LIVE TICKS";
+  $("marketScanHint").textContent=n?"Live analysis is paused. Start Scanner to resume continuous monitoring.":"Connect to the selected Deriv market and wait for genuine live ticks.";
  }
- if(active||!count)return;
+ if(!n){
+  ["strategyEven","strategyOdd","strategyOver","strategyUnder","strategyMatches","strategyDiffers","strategyRise","strategyFall","scanNextDigit","scanContractRate","scanLastDigit","scanTransitionCount"].forEach(id=>$(id).textContent="—");
+  $("scanContractName").textContent="—";$("scanNextDistribution").textContent="Waiting for live ticks";$("scanCandidateDetail").textContent="No live sample yet.";
+  return;
+ }
+ const pct=(v,d)=>d?(100*v/d).toFixed(1)+"%":"—";
+ const counts=Array(10).fill(0);live.forEach(t=>counts[t.d]++);
+ const even=live.filter(t=>t.d%2===0).length,odd=n-even,over=live.filter(t=>t.d>=5).length,under=n-over;
+ const matches=counts[target],differs=n-matches;
+ let rises=0,falls=0;for(let i=1;i<n;i++){if(live[i].q>live[i-1].q)rises++;else if(live[i].q<live[i-1].q)falls++;}
+ const transitions=Math.max(0,n-1);
+ const put=(id,val,note)=>{$(id).textContent=val;$(id+"Note").textContent=note;};
+ put("strategyEven",pct(even,n),even+" of "+n+" live ticks · 50% reference");
+ put("strategyOdd",pct(odd,n),odd+" of "+n+" live ticks · 50% reference");
+ put("strategyOver",pct(over,n),over+" of "+n+" live ticks · 50% reference");
+ put("strategyUnder",pct(under,n),under+" of "+n+" live ticks · 50% reference");
+ put("strategyMatches",pct(matches,n),matches+" of "+n+" live ticks · 10% reference");
+ put("strategyDiffers",pct(differs,n),differs+" of "+n+" live ticks · 90% reference");
+ put("strategyRise",pct(rises,transitions),rises+" of "+transitions+" transitions · 50% reference");
+ put("strategyFall",pct(falls,transitions),falls+" of "+transitions+" transitions · 50% reference");
  const type=selectedMarketType||"even";
- const chosen=$("targetDigit").value==="auto"?null:Number($("targetDigit").value);
- const outcome=(t,prev)=>{
-   if(type==="even")return t.d%2===0;
-   if(type==="odd")return t.d%2===1;
-   if(type==="over")return t.d>4;
-   if(type==="under")return t.d<5;
-   if(type==="matches")return t.d===(chosen===null?0:chosen);
-   if(type==="differs")return t.d!==(chosen===null?0:chosen);
-   if(type==="rise")return !!prev&&t.q>prev.q;
-   if(type==="fall")return !!prev&&t.q<prev.q;
-   return false;
- };
- const hits=sample.reduce((n,t,i)=>n+(outcome(t,i?sample[i-1]:null)?1:0),0);
- const rate=sample.length?100*hits/sample.length:0;
- const labels={even:"Even",odd:"Odd",over:"Over 5",under:"Under 5",matches:"Matches "+(chosen===null?"digit 0":chosen),differs:"Differs "+(chosen===null?"digit 0":chosen),rise:"Rise",fall:"Fall"};
+ const labels={even:"Even",odd:"Odd",over:"Over 5",under:"Under 5",matches:"Matches "+target,differs:"Differs "+target,rise:"Rise",fall:"Fall"};
+ const rate={even:pct(even,n),odd:pct(odd,n),over:pct(over,n),under:pct(under,n),matches:pct(matches,n),differs:pct(differs,n),rise:pct(rises,transitions),fall:pct(falls,transitions)}[type];
  $("scanContractName").textContent=labels[type]||type;
- $("scanContractRate").textContent=hits+"/"+sample.length+" observed · "+rate.toFixed(1)+"%";
- $("scanLastDigit").textContent=String(sample[sample.length-1].d);
- $("scanTransitionCount").textContent=String(Math.max(0,sample.length-1));
- const last=sample[sample.length-1].d;
- const history=ticks.filter(x=>Number.isInteger(x.d)&&x.d>=0&&x.d<=9);
+ $("scanContractRate").textContent=rate+" observed · "+n+" live ticks";
+ $("scanLastDigit").textContent=String(live[n-1].d);
+ $("scanTransitionCount").textContent=String(transitions);
+ const last=live[n-1].d;
  const nextCounts=Array(10).fill(0);
- for(let i=0;i<history.length-1;i++)if(history[i].d===last)nextCounts[history[i+1].d]++;
- let basis="after digit "+last;
- if(nextCounts.reduce((a,b)=>a+b,0)===0){history.forEach(x=>nextCounts[x.d]++);basis="overall historical frequency";}
- const totalNext=nextCounts.reduce((a,b)=>a+b,0);
- const candidate=nextCounts.indexOf(Math.max(...nextCounts));
+ for(let i=0;i<live.length-1;i++)if(live[i].d===last)nextCounts[live[i+1].d]++;
+ const totalNext=nextCounts.reduce((a,b)=>a+b,0),candidate=nextCounts.indexOf(Math.max(...nextCounts));
  $("scanNextDigit").textContent=totalNext?String(candidate):"—";
- $("scanCandidateDetail").textContent=totalNext?"Historical candidate only · "+nextCounts[candidate]+"/"+totalNext+" observations "+basis+". Not a guaranteed next digit.":"Not enough history to calculate a candidate.";
- $("scanNextDistribution").textContent=totalNext?nextCounts.map((n,d)=>d+":"+((100*n/totalNext).toFixed(0))+"%").join(" · "):"Insufficient historical sample";
- $("scanNextNote").textContent="Observed "+basis+"; descriptive history only, not a forecast.";
+ $("scanCandidateDetail").textContent=totalNext?"Most frequent following digit in this live sample · "+nextCounts[candidate]+"/"+totalNext+" transitions. Historical description only, not a forecast.":"Not enough repeated transitions after digit "+last+".";
+ $("scanNextDistribution").textContent=totalNext?nextCounts.map((v,d)=>d+":"+pct(v,totalNext)).join(" · "):"Insufficient repeated transitions";
+ $("scanNextNote").textContent="Rolling live sample only. Frequencies do not establish a profitable edge or predict the next tick.";
 }
 function renderDeepScanner(){ /* Detailed scanner is consolidated into the single live scanner panel above. */ }
 
 function updateSelectedMarket(){renderMarketScan();}
 
 document.querySelectorAll(".market-pick").forEach(btn=>btn.addEventListener("click",()=>{selectedMarketType=btn.dataset.marketType;document.querySelectorAll(".market-pick").forEach(pick=>{const active=pick===btn;pick.classList.toggle("active",active);pick.setAttribute("aria-pressed",active?"true":"false");});marketScanActive=false;marketAutoRefresh=false;marketScanTicks=[];marketScanResultTicks=[];renderMarketScan();updateEstimator();requestLiveProposal();}));
-$("marketScanButton").addEventListener("click",()=>{if(marketScanActive)return;if((!ws||ws.readyState!==WebSocket.OPEN)&&(!accountSocket||accountSocket.readyState!==WebSocket.OPEN)){$("marketScanState").textContent="WAITING FOR LIVE CONNECTION";$("marketScanHint").textContent="The scanner needs a live Deriv tick stream. Wait for CONNECTED · LIVE TICKS, then tap Scan.";return;}if(marketScanTimeout)clearTimeout(marketScanTimeout);marketScanTicks=[];marketScanResultTicks=[];marketAutoRefresh=true;marketScanActive=true;renderMarketScan();marketScanTimeout=setTimeout(()=>{if(marketScanActive){marketScanActive=false;marketScanResultTicks=marketScanTicks.slice();$("marketScanState").textContent="SCAN PAUSED · FEED TOO SLOW";$("marketScanHint").textContent="Only "+marketScanTicks.length+" fresh ticks arrived. Check the live feed and tap Scan again.";renderMarketScan();}},30000);});
+$("marketScanButton").addEventListener("click",()=>{if(!marketScanActive){if((!ws||ws.readyState!==WebSocket.OPEN)&&(!accountSocket||accountSocket.readyState!==WebSocket.OPEN)){$("marketScanState").textContent="WAITING FOR LIVE CONNECTION";$("marketScanHint").textContent="The scanner needs a live Deriv tick stream. Wait for CONNECTED · LIVE TICKS, then start scanning.";return;}marketScanActive=true;marketAutoRefresh=true;}else{marketScanActive=false;marketAutoRefresh=false;}renderMarketScan();});
 
 function updateEstimator(){
  const data=ticks.slice();if(data.length<20){$("edgeValue").textContent="COLLECTING TEST DATA";$("sampleSize").textContent="0";$("strongest").textContent="Need more live ticks";$("edgeNote").textContent="The estimator needs a separate holdout sample before it can assess a possible statistical edge.";return;}
@@ -414,7 +426,7 @@ function updateEstimator(){
  if(lower>0.5){$("edgeValue").textContent="POTENTIAL EDGE · REPEAT TEST";$("edgeNote").textContent="Selected market "+target.toUpperCase()+": "+(balanced*100).toFixed(1)+"% balanced accuracy; approximate 95% lower bound "+(lower*100).toFixed(1)+"%. This is one historical holdout, not a guarantee; repeat on fresh data before trusting it.";}
  else{$("edgeValue").textContent="NO VERIFIED EDGE";$("edgeNote").textContent="Selected market "+target.toUpperCase()+": "+(balanced*100).toFixed(1)+"% balanced accuracy; approximate 95% lower bound "+(lower*100).toFixed(1)+"%. The test does not establish an advantage over a 50% balanced baseline.";}
 }
-function setRefreshTimer(){if(refreshTimer)clearInterval(refreshTimer);if(refreshCountdownTimer)clearInterval(refreshCountdownTimer);const seconds=Number($("refreshInterval").value)||10;refreshRemaining=seconds;$("refreshCountdown").textContent=refreshRemaining+"s COUNTDOWN";refreshCountdownTimer=setInterval(()=>{refreshRemaining=refreshRemaining<=1?seconds:refreshRemaining-1;$("refreshCountdown").textContent=refreshRemaining+"s COUNTDOWN";},1000);refreshTimer=setInterval(()=>{if(ticks.length){render();$("tapeStatus").textContent="LIVE STREAM · ANALYSIS REFRESHED EVERY "+seconds+"s";}if(marketAutoRefresh&&!marketScanActive&&((ws&&ws.readyState===WebSocket.OPEN)||(accountSocket&&accountSocket.readyState===WebSocket.OPEN))){marketScanTicks=[];marketScanResultTicks=[];marketScanActive=true;renderMarketScan();marketScanTimeout=setTimeout(()=>{if(marketScanActive){marketScanActive=false;marketScanResultTicks=marketScanTicks.slice();renderMarketScan();}},30000);}},seconds*1000);}
+function setRefreshTimer(){if(refreshTimer)clearInterval(refreshTimer);if(refreshCountdownTimer)clearInterval(refreshCountdownTimer);const seconds=Number($("refreshInterval").value)||10;refreshRemaining=seconds;$("refreshCountdown").textContent=refreshRemaining+"s COUNTDOWN";refreshCountdownTimer=setInterval(()=>{refreshRemaining=refreshRemaining<=1?seconds:refreshRemaining-1;$("refreshCountdown").textContent=refreshRemaining+"s COUNTDOWN";},1000);refreshTimer=setInterval(()=>{if(ticks.length){render();$("tapeStatus").textContent="LIVE STREAM · ANALYSIS REFRESHED EVERY "+seconds+"s";}if(marketAutoRefresh)renderMarketScan();},seconds*1000);}
 $("market").addEventListener("change",e=>connect(e.target.value));$("window").addEventListener("change",()=>render());$("targetDigit").addEventListener("change",()=>{render();requestLiveProposal();});$("quoteCurrency").addEventListener("change",e=>{quoteCurrency=e.target.value;requestLiveProposal();});$("refreshInterval").addEventListener("change",setRefreshTimer);
 window.addEventListener("online",()=>{if(!ws||ws.readyState!==WebSocket.OPEN)connect($("market").value)});window.addEventListener("offline",()=>status("OFFLINE"));
 window.addEventListener("pagehide",()=>{manualClose=true;if(reconnectTimer)clearTimeout(reconnectTimer);if(refreshTimer)clearInterval(refreshTimer);if(refreshCountdownTimer)clearInterval(refreshCountdownTimer);if(ws)ws.close();});
