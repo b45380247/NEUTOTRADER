@@ -51,7 +51,13 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
 .quote-row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}.quote-row b{color:var(--green)}
 
 .strategy-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:12px}.strategy-cell{background:#0a1524;border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}.strategy-cell b{display:block;font-size:15px;margin-top:5px}.strategy-cell .small{font-size:10px}.strategy-cell .strategy-rate{color:var(--cyan);font-size:18px;font-weight:850}.scanner-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.scanner-actions button{flex:1;min-width:130px}@media(min-width:620px){.strategy-board{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.spot-analysis-block{padding:12px 14px;border-top:1px solid var(--line)}.spot-analysis-block .insight-grid{margin-top:8px}.spot-analysis-block .insight-cell{padding:9px}.spot-analysis-block .insight-value{font-size:20px}</style></head>
+.spot-analysis-block{padding:12px 14px;border-top:1px solid var(--line)}.spot-analysis-block .insight-grid{margin-top:8px}.spot-analysis-block .insight-cell{padding:9px}.spot-analysis-block .insight-value{font-size:20px}
+/* Keep the scanner focused on one selected strategy instead of a wall of changing figures. */
+.strategy-board,.scanner-digit-output{display:none!important}
+#marketScanResult>div:nth-child(n+3){display:none}
+#marketScanResult{grid-template-columns:1fr 1fr}
+#marketScanResult>div:nth-child(2) strong{color:var(--cyan)}
+</style></head>
 <body>
 <header><div class="brand">NEUTOTRADER</div><div class="sub">PRECISION MARKET INTELLIGENCE · LIVE TICK ANALYSIS · NO TRADE EXECUTION</div><div class="status" id="conn"><span class="dot"></span><span id="connText">CONNECTING</span></div></header>
 <main>
@@ -67,11 +73,11 @@ footer{text-align:center;color:var(--muted);font-size:10px;padding:22px 8px}
  <div class="scanner-inline">
   <div class="row"><div><div class="label">MARKET DIGIT SCANNER</div><div class="small">Selected index and contract · one live scan box</div></div><span class="pill" id="scannerInlineStatus">READY</span><span class="pill" id="refreshCountdown">10s COUNTDOWN</span></div>
   <div class="market-picks" id="marketPicks"><button type="button" class="market-pick active" data-market-type="even">Even</button><button type="button" class="market-pick" data-market-type="odd">Odd</button><button type="button" class="market-pick" data-market-type="over">Over 5</button><button type="button" class="market-pick" data-market-type="under">Under 5</button><button type="button" class="market-pick" data-market-type="matches">Matches</button><button type="button" class="market-pick" data-market-type="differs">Differs</button><button type="button" class="market-pick" data-market-type="rise">Rise</button><button type="button" class="market-pick" data-market-type="fall">Fall</button></div>
-  <div class="scanner-inline-controls"><button type="button" class="scan-orb" id="marketScanButton" aria-pressed="false">START<br>SCANNER</button><div class="scan-readout"><div class="label">Scanner status</div><b id="marketScanState">SCAN NOT STARTED</b><div class="small" id="marketScanHint">Choose a contract and start the scanner. It monitors a rolling sample of up to 100 genuine live ticks and updates as new ticks arrive.</div></div></div>
+  <div class="scanner-inline-controls"><button type="button" class="scan-orb" id="marketScanButton" aria-pressed="false">START<br>SCANNER</button><div class="scan-readout"><div class="label">Analysis status</div><b id="marketScanState">SCAN NOT STARTED</b><div class="small" id="marketScanHint">Choose a contract and start the scanner. It monitors a rolling sample of up to 100 genuine live ticks and updates as new ticks arrive.</div></div></div>
   <div class="scanner-digit-output" id="scannerDigitOutput" hidden><div class="label">Historical candidate digit · not guaranteed</div><div class="scanner-digit-big" id="scanNextDigit">—</div><div class="small" id="scanCandidateDetail">Waiting for completed scan.</div></div>
   <div class="scan-result" id="marketScanResult" hidden>
-   <div><div class="label">Selected contract</div><strong id="scanContractName">—</strong></div>
-   <div><div class="label">Scan sample</div><strong id="scanContractRate">—</strong></div>
+   <div><div class="label">Selected analysis</div><strong id="scanContractName">—</strong></div>
+   <div><div class="label">Observed outcome rate</div><strong id="scanContractRate">—</strong></div>
    <div><div class="label">Latest digit in scan</div><strong id="scanLastDigit">—</strong></div>
    <div><div class="label">Transition history</div><strong id="scanTransitionCount">—</strong></div>
    <div style="grid-column:1/-1"><div class="label">Historical next-digit distribution · 0–9</div><strong id="scanNextDistribution" style="font-size:13px;line-height:1.7">Waiting for scan</strong><div class="small" id="scanNextNote">Historical transitions only; not a guaranteed next-digit prediction.</div></div>
@@ -346,8 +352,8 @@ function renderMarketScan(){
   $("marketScanState").textContent="SCANNING LIVE · "+n+"/100 TICKS";
   $("marketScanHint").textContent="Continuously monitoring "+(names[activeSymbol]||activeSymbol)+". Tap Stop Scanner to pause.";
  }else{
-  $("marketScanState").textContent=n?"MONITOR PAUSED · "+n+" LIVE TICKS":"WAITING FOR LIVE TICKS";
-  $("marketScanHint").textContent=n?"Live analysis is paused. Start Scanner to resume continuous monitoring.":"Connect to the selected Deriv market and wait for genuine live ticks.";
+  $("marketScanState").textContent=n?"LIVE SAMPLE READY · NO VERIFIED PREDICTION":"WAITING FOR LIVE TICKS";
+  $("marketScanHint").textContent=n?"Live analysis is paused. Start Scanner to resume. The rate below describes recent ticks; it is not a prediction.":"Connect to the selected Deriv market and wait for genuine live ticks.";
  }
  if(!n){
   ["strategyEven","strategyOdd","strategyOver","strategyUnder","strategyMatches","strategyDiffers","strategyRise","strategyFall","scanNextDigit","scanContractRate","scanLastDigit","scanTransitionCount"].forEach(id=>$(id).textContent="—");
@@ -373,7 +379,7 @@ function renderMarketScan(){
  const labels={even:"Even",odd:"Odd",over:"Over 5",under:"Under 5",matches:"Matches "+target,differs:"Differs "+target,rise:"Rise",fall:"Fall"};
  const rate={even:pct(even,n),odd:pct(odd,n),over:pct(over,n),under:pct(under,n),matches:pct(matches,n),differs:pct(differs,n),rise:pct(rises,transitions),fall:pct(falls,transitions)}[type];
  $("scanContractName").textContent=labels[type]||type;
- $("scanContractRate").textContent=rate+" observed · "+n+" live ticks";
+ $("scanContractRate").textContent=rate+" · "+n+" live ticks";
  $("scanLastDigit").textContent=String(live[n-1].d);
  $("scanTransitionCount").textContent=String(transitions);
  const last=live[n-1].d;
